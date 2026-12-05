@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>YouTube Speed Controls - key capture</title>
+    <!-- The real, unmodified extension files -->
+    <link rel="stylesheet" href="../src/css/styles.css">
+    <style>
+        body { font: 14px/1.4 system-ui, sans-serif; margin: 20px; }
+        video { display: block; background: #111; }
+        table { border-collapse: collapse; margin-top: 10px; }
+        td, th { text-align: left; padding: 3px 8px; border-bottom: 1px solid #eee; font-family: monospace; }
+        th { font-family: system-ui, sans-serif; }
+        .changed { background: #e6f4ea; }
+        .keydown td { color: #888; }
+        textarea { width: 100%; height: 160px; font-family: monospace; }
+        .row { display: flex; gap: 20px; align-items: flex-start; }
+        .help { max-width: 640px; }
+        kbd { border: 1px solid #ccc; border-radius: 3px; padding: 0 4px; }
+    </style>
+</head>
+<body>
+    <h2>Key capture</h2>
+    <div class="row">
+        <video width="480" height="270"></video>
+        <div class="help">
+            <p>Records the exact keyboard events Chrome produces on this machine, and what the extension
+                (the real <code>src/javascript/script.js</code>, loaded on this page) does with them.</p>
+            <ol>
+                <li>Pick the keyboard layout in your OS and type its name below.</li>
+                <li>Click on the video area (so no text field has focus), then press the keys you want to check,
+                    e.g. <kbd>`</kbd>, <kbd>Ctrl</kbd>+<kbd>`</kbd>, <kbd>Alt</kbd>/<kbd>Option</kbd>+<kbd>`</kbd>,
+                    <kbd>Win</kbd>/<kbd>Cmd</kbd>+<kbd>`</kbd>, <kbd>'</kbd>, <kbd>"</kbd>, <kbd>@</kbd>, and the layout's
+                    suggested key from the README.</li>
+                <li>Press each key at least 150ms apart (the extension ignores presses within 100ms).</li>
+                <li>Click "Copy results" and paste them into an issue / chat, or add them to
+                    <code>tests/fixtures/layouts.js</code> with confidence "captured".</li>
+            </ol>
+            <p>
+                Layout name: <input id="layout" placeholder="e.g. German (Windows)" size="30">
+                <button id="reset">Reset speed to 1x</button>
+                <button id="clear">Clear log</button>
+                <button id="copy">Copy results</button>
+            </p>
+            <p>Platform: <code id="platform"></code></p>
+            <p>Current speed: <b id="speed">1x</b></p>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr><th>type</th><th>key</th><th>code</th><th>keyCode</th><th>shift</th><th>ctrl</th><th>alt</th><th>meta</th>
+                <th>AltGraph</th><th>composing</th><th>repeat</th><th>speed before</th><th>speed after</th><th>extension did</th></tr>
+        </thead>
+        <tbody id="log"></tbody>
+    </table>
+
+    <h3>Results (fixture format)</h3>
+    <textarea id="output" readonly></textarea>
+
+    <script src="../src/javascript/script.js"></script>
+    <script>
+        (function () {
+            "use strict";
+
+            const video = document.querySelector("video");
+            const log = document.getElementById("log");
+            const output = document.getElementById("output");
+            const layoutInput = document.getElementById("layout");
+            const captured = [];
+
+            const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform;
+            const os = /mac/i.test(platform) ? "mac" : /win/i.test(platform) ? "windows" : /linux|cros/i.test(platform) ? "linux" : platform;
+            document.getElementById("platform").textContent = `${platform} (${os}) - ${navigator.userAgent}`;
+
+            const updateSpeed = () => document.getElementById("speed").textContent = `${video.playbackRate}x`;
+            video.addEventListener("ratechange", updateSpeed);
+
+            const ignore = (e) => e.target === layoutInput || ["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"].includes(e.key);
+
+            const describe = (e) => ({
+                type: e.type, key: e.key, code: e.code, keyCode: e.keyCode,
+                shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey,
+                altGraph: !!(e.getModifierState && e.getModifierState("AltGraph")),
+                isComposing: e.isComposing, repeat: e.repeat,
+            });
+
+            let before = null;
+            let indicatorBefore = null;
+
+            const indicatorState = () => {
+                const el = document.getElementById("youtube-extension-speed-indicator");
+                return el ? `${el.textContent}|${el.style.display}|${el.getAnimations().length}` : null;
+            };
+
+            // Capture phase on window: runs BEFORE the extension's listener on document
+            window.addEventListener("keydown", e => { if (!ignore(e)) before = video.playbackRate; }, true);
+            window.addEventListener("keyup", e => {
+                if (ignore(e)) return;
+                before = video.playbackRate;
+                indicatorBefore = indicatorState();
+            }, true);
+
+            // Bubble phase on window: runs AFTER the extension's listener on document
+            const record = (e) => {
+                if (ignore(e)) return;
+                const d = describe(e);
+                const after = video.playbackRate;
+                const ind = indicatorState();
+                const indicatorShown = e.type === "keyup" && ind !== null && ind !== indicatorBefore && ind.includes("inline-flex");
+                const speedChanged = before !== after;
+
+                // What the extension did (only keyup matters to the current code)
+                let outcome = "";
+                if (e.type === "keyup")
+                    outcome = speedChanged ? `${before}x -> ${after}x`
+                        : indicatorShown ? `indicator only (${after}x)`
+                        : "nothing";
+
+                const tr = document.createElement("tr");
+                tr.className = e.type + (speedChanged ? " changed" : "");
+                tr.innerHTML = [d.type, JSON.stringify(d.key), d.code, d.keyCode, d.shiftKey, d.ctrlKey, d.altKey, d.metaKey,
+                    d.altGraph, d.isComposing, d.repeat, `${before}x`, `${after}x`, outcome]
+                    .map(v => `<td>${String(v).replace(/</g, "&lt;")}</td>`).join("");
+                log.prepend(tr);
+
+                captured.push({
+                    os, layout: layoutInput.value || "(unnamed)", event: d,
+                    result: e.type === "keyup" ? { speedBefore: before, speedAfter: after, indicatorShown, outcome } : undefined,
+                    userAgent: navigator.userAgent,
+                });
+                output.value = JSON.stringify(captured, null, 1);
+            };
+            window.addEventListener("keydown", record);
+            window.addEventListener("keyup", record);
+
+            document.getElementById("reset").onclick = () => { video.playbackRate = 1; };
+            document.getElementById("clear").onclick = () => { captured.length = 0; log.innerHTML = ""; output.value = ""; };
+            document.getElementById("copy").onclick = async () => {
+                output.select();
+                try { await navigator.clipboard.writeText(output.value); } catch (e) { document.execCommand("copy"); }
+            };
+            video.tabIndex = 0;
+            video.addEventListener("click", () => video.focus());
+        }());
+    </script>
+</body>
+</html>
