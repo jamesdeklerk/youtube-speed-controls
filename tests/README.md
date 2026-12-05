@@ -32,12 +32,15 @@ macOS that can make the Dock flicker briefly when a run starts.
 
 - **Where it runs:** youtube.com and its subdomains, not other sites, not iframes; the manifest.
 - **Every keyboard layout in the README**, on Windows, macOS and Linux, with Ctrl / Win (Super,
-  Cmd) / Alt (Option) / Shift / AltGr, dead keys and IME keys.
+  Cmd) / Alt (Option) / Shift / AltGr, dead keys, Caps Lock and IME keys. A test reads the
+  README's layout list, so a layout or key added there fails until it has a fixture.
 - **Every modifier combination** (Ctrl, Alt, Meta, Shift: all 16) for every kind of key the code
   recognises, and look-alike keys that must do nothing (smart quotes, full-width ＠, ´, ...).
 - **Browser languages** (20 locales, including right-to-left).
-- **Speeds:** toggling from every speed, 3x / 4x / 5x from every speed, several videos, videos
-  added later, holding a key down, the 100ms debounce at exact boundaries.
+- **Speeds:** toggling from every speed, 3x / 4x / 5x from every speed, several videos (and
+  ones it can't see: iframes, shadow DOM), videos added later, the 100ms debounce at exact
+  boundaries.
+- **Key timing:** holding a key down, releasing the modifier before the key.
 - **Typing:** search box, comments, textarea, and which focused elements block the shortcut.
 - **Not interfering:** key events reach YouTube uncancelled; the extension's code is hidden
   from the page; the indicator doesn't block clicks.

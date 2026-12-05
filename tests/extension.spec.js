@@ -191,7 +191,12 @@ test.describe("US keyboard", () => {
             expect(seen).toEqual(expected);
         });
     }
+});
 
+// ---------------------------------------------------------------------------------------
+// Key timing and state: release order, Caps Lock, holding a key down
+// ---------------------------------------------------------------------------------------
+test.describe("key timing and state", () => {
     // The extension reads the modifiers when the key is released
     for (const [modifier, bit] of [
         [{ key: "Control", code: "ControlLeft", keyCode: 17 }, 2],
