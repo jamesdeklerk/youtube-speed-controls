@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+    Stand-in for a YouTube page, served by the tests at https://*.youtube.com/ (requests are
+    intercepted, nothing goes to the network). It has the kinds of elements the extension
+    interacts with: a video, a search box, a comment box (contenteditable) and a textarea.
+-->
+<head>
+    <meta charset="utf-8">
+    <title>Fake YouTube</title>
+    <style>
+        body { margin: 0; font-family: sans-serif; }
+        #player { position: absolute; top: 80px; left: 100px; width: 640px; height: 360px; }
+        #player video { display: block; width: 640px; height: 360px; background: #000; }
+        #controls { position: absolute; top: 460px; left: 100px; }
+    </style>
+</head>
+<body>
+    <input id="search" type="text" placeholder="Search" style="position:absolute;top:20px;left:100px">
+    <div id="player"><video></video></div>
+    <div id="controls">
+        <div id="comment" contenteditable="true" style="border:1px solid #ccc;min-height:20px;width:300px"></div>
+        <textarea id="textarea"></textarea>
+        <button id="button">Like</button>
+    </div>
+    <script>
+        // macOS plays its alert sound for every modifier shortcut nothing handles (e.g. Ctrl + `),
+        // and the tests press hundreds of them. Marking the keydown as handled stops that.
+        // The extension only listens to keyup, which this doesn't touch.
+        window.addEventListener("keydown", e => {
+            if (e.ctrlKey || e.metaKey || e.altKey)
+                e.preventDefault();
+        });
+    </script>
+</body>
+</html>

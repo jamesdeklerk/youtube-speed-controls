@@ -1,0 +1,11 @@
+{
+  "name": "youtube-speed-controls",
+  "private": true,
+  "description": "Dev-only: automated tests. The extension itself has no dependencies.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
