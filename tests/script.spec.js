@@ -5,6 +5,7 @@
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { scriptTest: test, expect, BACKTICK, ROOT } = require("./helpers");
+const LAYOUTS = require("./layouts");
 
 const CTRL_BACKTICK = { ...BACKTICK, ctrlKey: true };
 const video = (style, extra = "") => `<video ${extra} style="display:block;background:#000;width:320px;height:180px;${style}"></video>`;
@@ -34,7 +35,15 @@ test.describe("event types and fields", () => {
             expect(await p.speeds()).toEqual([2]);
         });
 
-    test("AltGraph state is not checked: AltGr + Q (@) on German Windows changes nothing but shows the indicator [quirk]", async ({ openScriptPage }) => {
+    // AltGr presses exactly as captured, AltGraph state included (trusted input can't set it).
+    // On Windows the keyup has the key's own character, not the AltGr one: see tests/layouts.js.
+    for (const f of LAYOUTS.filter(f => f.event.altGraph))
+        test(`AltGr, exact event: ${f.os} / ${f.layout}: ${f.label} -> ${f.expect}${f.os === "windows" ? " [quirk]" : ""}`, async ({ openScriptPage }) => {
+            const p = await openScriptPage();
+            await p.expectOutcome(f.event, f.expect);
+        });
+
+    test("Ctrl + Alt with AltGraph state (AltGr reported as Ctrl + Alt) shows the indicator but doesn't change the speed", async ({ openScriptPage }) => {
         const p = await openScriptPage();
         await p.press({ key: "@", code: "KeyQ", keyCode: 81, ctrlKey: true, altKey: true, altGraph: true });
         expect(await p.speeds()).toEqual([1]);
@@ -260,6 +269,82 @@ test.describe("speed indicator", () => {
         await p.press(BACKTICK);
         await p.page.evaluate(() => { document.getElementById("player").style.top = "5000px"; });
         await expect.poll(async () => (await p.indicator()).display).toBe("none");
+    });
+
+    // A video placed by a stylesheet rule added later: no attribute or element changes, so only
+    // the observers and the fullscreenchange listener can notice it moved.
+    const MOVING = video("position:absolute;top:100px;left:100px") .replace("<video ", "<video id=\"v\" ");
+    const moveWithRule = (p, rule) => p.page.evaluate(r => document.styleSheets[0].insertRule(r), rule);
+
+    test("follows the video while showing when its style changes", async ({ openScriptPage }) => {
+        const p = await openScriptPage(MOVING);
+        await p.press(BACKTICK);
+        await p.page.waitForTimeout(100); // let the first reposition (from showing it) pass
+        await p.page.evaluate(() => { document.getElementById("v").style.left = "300px"; });
+        await expect.poll(async () => (await p.indicator()).left).toBe("460px");
+    });
+
+    test("follows when a new first video is added while showing", async ({ openScriptPage }) => {
+        const p = await openScriptPage(MOVING);
+        await p.press(BACKTICK);
+        await p.page.waitForTimeout(100); // let the first reposition (from showing it) pass
+        await p.page.evaluate(() => {
+            const v = document.createElement("video");
+            v.style.cssText = "display:block;position:absolute;top:400px;left:0;width:100px;height:100px";
+            document.body.prepend(v);
+        });
+        await expect.poll(async () => (await p.indicator()).left).toBe("50px");
+    });
+
+    test("fullscreenchange repositions the indicator", async ({ openScriptPage }) => {
+        const p = await openScriptPage(MOVING);
+        await p.press(BACKTICK);
+        await p.page.waitForTimeout(100); // let the first reposition (from showing it) pass
+        await moveWithRule(p, "#v { left: 300px !important; }");
+        await p.page.waitForTimeout(100);
+        expect((await p.indicator()).left).toBe("260px");
+        await p.page.evaluate(() => document.dispatchEvent(new Event("fullscreenchange")));
+        await expect.poll(async () => (await p.indicator()).left).toBe("460px");
+    });
+
+    test("a video scrolling out of view hides the indicator without any page change", async ({ openScriptPage }) => {
+        const p = await openScriptPage(MOVING);
+        await p.press(BACKTICK);
+        await p.page.waitForTimeout(100); // let the first reposition (from showing it) pass
+        await moveWithRule(p, "#v { top: 5000px !important; }");
+        await expect.poll(async () => (await p.indicator()).display, { timeout: 500 }).toBe("none"); // before the 900 ms pulse ends
+    });
+
+    // A video touching the edge of the window isn't in view: the next one gets the indicator
+    for (const [edge, style] of [
+        ["bottom edge", "top:800px;left:0"],
+        ["top edge", "top:-180px;left:0"],
+        ["right edge", "top:100px;left:1280px"],
+        ["left edge", "top:100px;left:-320px"],
+    ])
+        test(`a video just past the ${edge} isn't in view`, async ({ openScriptPage }) => {
+            const p = await openScriptPage(video(`position:absolute;${style}`) + video("position:absolute;top:300px;left:50px"));
+            await p.press(BACKTICK);
+            expect((await p.indicator()).left).toBe(`${50 + 160}px`);
+        });
+
+    for (const size of ["width:0", "height:0"])
+        test(`a first video with zero ${size.split(":")[0]} (only) gets no indicator text [quirk]`, async ({ openScriptPage }) => {
+            const p = await openScriptPage(video(`position:absolute;top:100px;left:10px;${size}`) + video("position:absolute;top:300px;left:0"));
+            await p.press(BACKTICK);
+            expect(await p.indicator()).toMatchObject({ text: "", display: "", animations: 0 });
+        });
+
+    test("the pulse: pops in from 0.8 and out to 0.8 over 900 ms, then stays", async ({ openScriptPage }) => {
+        const p = await openScriptPage();
+        await p.press(BACKTICK);
+        const a = await p.page.evaluate(() => {
+            const anim = document.getElementById("youtube-extension-speed-indicator").getAnimations()[0];
+            const t = anim.effect.getTiming();
+            const k = anim.effect.getKeyframes();
+            return { duration: t.duration, fill: t.fill, first: k[0].transform, last: k[k.length - 1].transform };
+        });
+        expect(a).toEqual({ duration: 900, fill: "forwards", first: "scale(0.8)", last: "scale(0.8)" });
     });
 
     test("page changes after it has gone don't bring it back", async ({ openScriptPage }) => {
