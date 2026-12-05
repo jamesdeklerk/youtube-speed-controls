@@ -109,9 +109,10 @@ class TrustedDriver extends Driver {
     /**
      * Press a key through Chrome's input pipeline (DevTools protocol) with the exact key, code,
      * keyCode and modifiers given. Modifiers go down first and up last, like a person types.
+     * With { noKeyup: true } the key's keyup isn't sent (some dead keys on Linux send none).
      * Waits between presses so none is debounced, unless { immediate: true }.
-     * AltGraph and IME composition can't be sent this way (AltGr arrives as Ctrl + Alt, as
-     * on Windows); script.spec.js covers them with exact synthetic events.
+     * AltGraph state and IME composition can't be sent this way (an event's altGraph is
+     * dropped); script.spec.js replays those events exactly.
      */
     async press(event, { immediate = false } = {}) {
         if (!immediate) {
@@ -125,7 +126,7 @@ class TrustedDriver extends Driver {
             await this.send("rawKeyDown", m, modifiers);
         }
         await this.send("rawKeyDown", event, modifiers);
-        await this.send("keyUp", event, modifiers);
+        if (!event.noKeyup) await this.send("keyUp", event, modifiers);
         for (const m of held.reverse()) {
             modifiers &= ~m.bit;
             await this.send("keyUp", m, modifiers);
@@ -252,7 +253,7 @@ class ScriptDriver extends Driver {
         this.clock = event.timeStamp !== undefined ? event.timeStamp
             : this.clock + (event.advance !== undefined ? event.advance : 1000);
         return this.page.evaluate(({ e, timeStamp }) => {
-            const ev = new KeyboardEvent(e.type || "keyup", {
+            const ev = new KeyboardEvent(e.type || (e.noKeyup ? "keydown" : "keyup"), {
                 key: e.key || "", code: e.code || "",
                 shiftKey: !!e.shiftKey, ctrlKey: !!e.ctrlKey, altKey: !!e.altKey, metaKey: !!e.metaKey,
                 modifierAltGraph: !!e.altGraph, isComposing: !!e.isComposing, repeat: !!e.repeat,
@@ -289,4 +290,4 @@ const scriptTest = base.extend({
     },
 });
 
-module.exports = { extensionTest, scriptTest, expect, MANIFEST, SAFE_GAP_MS, BACKTICK, ROOT };
+module.exports = { extensionTest, scriptTest, expect, MANIFEST, SAFE_GAP_MS, BACKTICK, ROOT, FAKE_PAGE, packageExtension };

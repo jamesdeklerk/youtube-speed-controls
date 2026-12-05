@@ -6,29 +6,35 @@
 //   "3x" "4x" "5x"
 //   "none"            speed unchanged, no indicator
 //   "indicator-only"  speed unchanged, but the indicator is shown (current behaviour for
-//                     unsupported modifier combinations, e.g. Ctrl + Alt, which is how
-//                     Windows reports AltGr)
+//                     unsupported modifier combinations, e.g. Ctrl + Alt)
 //
 // confidence: how sure we are that real hardware produces this event.
-//   "high"        standard values (US layout)
-//   "medium"      worked out from the layout's key positions / Windows virtual key codes
-//   "unverified"  best guess
-//   "captured"    recorded on real hardware with tests/key-capture.html
+//   "high"         standard values (US layout)
+//   "medium"       worked out from the layout's key positions
+//   "unverified"   best guess
+//   "captured"     a real key press, recorded with tests/key-capture.html, or on Windows and
+//                  Linux with `npm run test:keyboard` (presses go through the system and its
+//                  keyboard layout; Windows + number keys can't be pressed on Windows, as it
+//                  opens taskbar apps with them)
 //
 // On Windows, keyCode is the layout's virtual key code, so 192 (VK_OEM_3) is whatever key
 // the layout puts there: ` on US, ' on UK, ö on German, ù on French, ñ on Spanish...
 // macOS and Linux derive keyCode differently, so their non-US layouts need capturing.
+//
+// The event is the keyup, the only one the extension reads. It can differ from the keydown:
+// with AltGr on Windows, the keydown has the AltGr character but the keyup doesn't (below).
+// noKeyup: true means no keyup reaches the page at all (some dead keys on Linux); the event is
+// then the keydown, and the tests send only that.
 
 const fixtures = [];
 
 const add = (os, layout, label, event, expect, confidence, note = "") =>
     fixtures.push({ os, layout, label, event, expect, confidence, note });
 
-// Holding Ctrl / Win / Alt doesn't change the reported key on Windows and Linux, so every
-// key that toggles there also gives 3x / 4x / 5x with those modifiers.
+// Holding Ctrl / Win / Alt doesn't change the reported key on Windows, so every key that
+// toggles there also gives 3x / 4x / 5x with those modifiers.
 const MODIFIER_NAMES = {
     windows: { ctrlKey: "Ctrl", metaKey: "Windows", altKey: "Alt" },
-    linux: { ctrlKey: "Ctrl", metaKey: "Super", altKey: "Alt" },
 };
 const MODIFIER_SPEEDS = { ctrlKey: "3x", metaKey: "4x", altKey: "5x" };
 
@@ -38,15 +44,20 @@ const addToggleKey = (os, layout, label, event, confidence, note = "") => {
         add(os, layout, `${name} + ${label}`, { ...event, [mod]: true }, MODIFIER_SPEEDS[mod], confidence, note);
 };
 
-// AltGr is reported as Ctrl + Alt on Windows
-const ALTGR = { ctrlKey: true, altKey: true, altGraph: true };
-const ALTGR_NOTE = "AltGr is reported as Ctrl + Alt on Windows: the speed doesn't change but the indicator shows";
+const CAPTURED = "captured";
+
+// AltGr on Windows, as Chrome reports it in the keyup: AltGraph, without Ctrl or Alt, and the
+// key's own character (q, à, 2...), not the AltGr one (the keydown has @). So the extension
+// only reacts if that key is one it recognises anyway (keyCode 192, or `).
+const ALTGR = { altGraph: true };
+const ALTGR_NOTE = "Chrome's keyup for AltGr has the key's own character, not the AltGr one, and no Ctrl or Alt";
 
 // ---------------------------------------------------------------------------------------
-// US English: Windows and Linux
+// US English: Windows
 // ---------------------------------------------------------------------------------------
-for (const os of ["windows", "linux"]) {
-    const c = os === "windows" ? "high" : "medium";
+{
+    const os = "windows";
+    const c = CAPTURED;
     addToggleKey(os, "US English", "`", { key: "`", code: "Backquote", keyCode: 192 }, c);
     addToggleKey(os, "US English", "'", { key: "'", code: "Quote", keyCode: 222 }, c);
     addToggleKey(os, "US English", "Shift + ` (~)", { key: "~", code: "Backquote", keyCode: 192, shiftKey: true }, c);
@@ -82,90 +93,86 @@ add("mac", "US English", "Control + Option + `", { key: "Dead", code: "Backquote
 const W = "windows";
 
 // US-International: ` ' " are dead keys
-addToggleKey(W, "US-International", "` (dead key)", { key: "Dead", code: "Backquote", keyCode: 192 }, "medium", "matches through keyCode 192");
-add(W, "US-International", "' (dead key)", { key: "Dead", code: "Quote", keyCode: 222 }, "none", "medium", "README suggests @ instead");
-add(W, "US-International", "Shift + ' (dead key)", { key: "Dead", code: "Quote", keyCode: 222, shiftKey: true }, "none", "medium");
-addToggleKey(W, "US-International", "Shift + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, shiftKey: true }, "medium");
+addToggleKey(W, "US-International", "` (dead key)", { key: "Dead", code: "Backquote", keyCode: 192 }, CAPTURED, "matches through keyCode 192");
+add(W, "US-International", "' (dead key)", { key: "Dead", code: "Quote", keyCode: 222 }, "none", CAPTURED, "README suggests @ instead");
+add(W, "US-International", "Shift + ' (dead key)", { key: "Dead", code: "Quote", keyCode: 222, shiftKey: true }, "none", CAPTURED);
+addToggleKey(W, "US-International", "Shift + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, shiftKey: true }, CAPTURED);
 
-addToggleKey(W, "UK English", "`", { key: "`", code: "Backquote", keyCode: 223 }, "medium", "matches through key; keyCode is 223 on UK");
-addToggleKey(W, "UK English", "' (next to Enter)", { key: "'", code: "Quote", keyCode: 192 }, "medium");
-addToggleKey(W, "UK English", "Shift + ' (@)", { key: "@", code: "Quote", keyCode: 192, shiftKey: true }, "medium");
-addToggleKey(W, "UK English", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, "medium");
-add(W, "UK English", "AltGr + ` (¦)", { key: "¦", code: "Backquote", keyCode: 223, ...ALTGR }, "none", "medium");
+addToggleKey(W, "UK English", "`", { key: "`", code: "Backquote", keyCode: 223 }, CAPTURED, "matches through key; keyCode is 223 on UK");
+addToggleKey(W, "UK English", "' (next to Enter)", { key: "'", code: "Quote", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "UK English", "Shift + ' (@)", { key: "@", code: "Quote", keyCode: 192, shiftKey: true }, CAPTURED);
+addToggleKey(W, "UK English", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, CAPTURED);
+add(W, "UK English", "AltGr + ` (¦)", { key: "`", code: "Backquote", keyCode: 223, ...ALTGR }, "toggle", CAPTURED, ALTGR_NOTE);
 
-addToggleKey(W, "Japanese", "@", { key: "@", code: "BracketLeft", keyCode: 192 }, "medium");
-addToggleKey(W, "Japanese", "Shift + @ (`)", { key: "`", code: "BracketLeft", keyCode: 192, shiftKey: true }, "medium");
-addToggleKey(W, "Japanese", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, "medium");
-addToggleKey(W, "Japanese", "Shift + 7 (')", { key: "'", code: "Digit7", keyCode: 55, shiftKey: true }, "medium");
+addToggleKey(W, "Japanese", "@", { key: "@", code: "BracketLeft", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "Japanese", "Shift + @ (`)", { key: "`", code: "BracketLeft", keyCode: 192, shiftKey: true }, CAPTURED);
+addToggleKey(W, "Japanese", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, CAPTURED);
+addToggleKey(W, "Japanese", "Shift + 7 (')", { key: "'", code: "Digit7", keyCode: 55, shiftKey: true }, CAPTURED);
 
-addToggleKey(W, "Turkish Q", "\" (left of 1)", { key: '"', code: "Backquote", keyCode: 192 }, "medium");
+addToggleKey(W, "Turkish Q", "\" (left of 1)", { key: '"', code: "Backquote", keyCode: 192 }, CAPTURED);
 
-addToggleKey(W, "German", "ö", { key: "ö", code: "Semicolon", keyCode: 192 }, "medium");
-addToggleKey(W, "German", "Shift + ö (Ö)", { key: "Ö", code: "Semicolon", keyCode: 192, shiftKey: true }, "medium");
-addToggleKey(W, "German", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, "medium");
-addToggleKey(W, "German", "Shift + # (')", { key: "'", code: "Backslash", keyCode: 191, shiftKey: true }, "medium");
-add(W, "German", "AltGr + Q (@)", { key: "@", code: "KeyQ", keyCode: 81, ...ALTGR }, "indicator-only", "medium", ALTGR_NOTE);
-add(W, "German", "^ (dead key, left of 1)", { key: "Dead", code: "Backquote", keyCode: 220 }, "none", "medium");
-add(W, "German", "ä", { key: "ä", code: "Quote", keyCode: 222 }, "none", "medium");
+addToggleKey(W, "German", "ö", { key: "ö", code: "Semicolon", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "German", "Shift + ö (Ö)", { key: "Ö", code: "Semicolon", keyCode: 192, shiftKey: true }, CAPTURED);
+addToggleKey(W, "German", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, CAPTURED);
+addToggleKey(W, "German", "Shift + # (')", { key: "'", code: "Backslash", keyCode: 191, shiftKey: true }, CAPTURED);
+add(W, "German", "AltGr + Q (@)", { key: "q", code: "KeyQ", keyCode: 81, ...ALTGR }, "none", CAPTURED, ALTGR_NOTE);
+add(W, "German", "^ (dead key, left of 1)", { key: "Dead", code: "Backquote", keyCode: 220 }, "none", CAPTURED);
+add(W, "German", "ä", { key: "ä", code: "Quote", keyCode: 222 }, "none", CAPTURED);
 
-addToggleKey(W, "French", "ù", { key: "ù", code: "Quote", keyCode: 192 }, "medium");
-addToggleKey(W, "French", "' (4 key)", { key: "'", code: "Digit4", keyCode: 52 }, "medium");
-addToggleKey(W, "French", "\" (3 key)", { key: '"', code: "Digit3", keyCode: 51 }, "medium");
-add(W, "French", "AltGr + à (@)", { key: "@", code: "Digit0", keyCode: 48, ...ALTGR }, "indicator-only", "medium", ALTGR_NOTE);
-add(W, "French", "² (left of 1)", { key: "²", code: "Backquote", keyCode: 222 }, "none", "medium");
+addToggleKey(W, "French", "ù", { key: "ù", code: "Quote", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "French", "' (4 key)", { key: "'", code: "Digit4", keyCode: 52 }, CAPTURED);
+addToggleKey(W, "French", "\" (3 key)", { key: '"', code: "Digit3", keyCode: 51 }, CAPTURED);
+add(W, "French", "AltGr + à (@)", { key: "à", code: "Digit0", keyCode: 48, ...ALTGR }, "none", CAPTURED, ALTGR_NOTE);
+add(W, "French", "² (left of 1)", { key: "²", code: "Backquote", keyCode: 222 }, "none", CAPTURED);
 
-addToggleKey(W, "Spanish", "ñ", { key: "ñ", code: "Semicolon", keyCode: 192 }, "medium");
-addToggleKey(W, "Spanish", "' (right of 0)", { key: "'", code: "Minus", keyCode: 219 }, "medium");
-addToggleKey(W, "Spanish", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, "medium");
-add(W, "Spanish", "AltGr + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, ...ALTGR }, "indicator-only", "medium", ALTGR_NOTE);
-add(W, "Spanish", "º (left of 1)", { key: "º", code: "Backquote", keyCode: 220 }, "none", "medium");
+addToggleKey(W, "Spanish", "ñ", { key: "ñ", code: "Semicolon", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "Spanish", "' (right of 0)", { key: "'", code: "Minus", keyCode: 219 }, CAPTURED);
+addToggleKey(W, "Spanish", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, CAPTURED);
+add(W, "Spanish", "AltGr + 2 (@)", { key: "2", code: "Digit2", keyCode: 50, ...ALTGR }, "none", CAPTURED, ALTGR_NOTE);
+add(W, "Spanish", "º (left of 1)", { key: "º", code: "Backquote", keyCode: 220 }, "none", CAPTURED);
 
-addToggleKey(W, "Portuguese", "' (right of 0)", { key: "'", code: "Minus", keyCode: 219 }, "medium");
-addToggleKey(W, "Portuguese", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, "medium");
-add(W, "Portuguese", "AltGr + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, ...ALTGR }, "indicator-only", "medium", ALTGR_NOTE);
+addToggleKey(W, "Portuguese", "' (right of 0)", { key: "'", code: "Minus", keyCode: 219 }, CAPTURED);
+addToggleKey(W, "Portuguese", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, CAPTURED);
+add(W, "Portuguese", "AltGr + 2 (@)", { key: "2", code: "Digit2", keyCode: 50, ...ALTGR }, "none", CAPTURED, ALTGR_NOTE);
 
-addToggleKey(W, "Italian", "ò", { key: "ò", code: "Semicolon", keyCode: 192 }, "medium");
-addToggleKey(W, "Italian", "' (right of 0)", { key: "'", code: "Minus", keyCode: 219 }, "medium");
-add(W, "Italian", "AltGr + ò (@)", { key: "@", code: "Semicolon", keyCode: 192, ...ALTGR }, "indicator-only", "medium", ALTGR_NOTE);
+addToggleKey(W, "Italian", "ò", { key: "ò", code: "Semicolon", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "Italian", "' (right of 0)", { key: "'", code: "Minus", keyCode: 219 }, CAPTURED);
+add(W, "Italian", "AltGr + ò (@)", { key: "ò", code: "Semicolon", keyCode: 192, ...ALTGR }, "toggle", CAPTURED, ALTGR_NOTE + "; toggles through keyCode 192");
 
-addToggleKey(W, "Polish (programmer)", "`", { key: "`", code: "Backquote", keyCode: 192 }, "medium");
+addToggleKey(W, "Polish (programmer)", "`", { key: "`", code: "Backquote", keyCode: 192 }, CAPTURED);
 
-addToggleKey(W, "Russian", "ё", { key: "ё", code: "Backquote", keyCode: 192 }, "medium");
-addToggleKey(W, "Russian", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, "medium");
-add(W, "Russian", "э", { key: "э", code: "Quote", keyCode: 222 }, "none", "medium");
+addToggleKey(W, "Russian", "ё", { key: "ё", code: "Backquote", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "Russian", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, CAPTURED);
+add(W, "Russian", "э", { key: "э", code: "Quote", keyCode: 222 }, "none", CAPTURED);
 
-addToggleKey(W, "Arabic", "ذ", { key: "ذ", code: "Backquote", keyCode: 192 }, "medium");
-addToggleKey(W, "Arabic", ">", { key: ">", code: "Backquote", keyCode: 192 }, "unverified", "README lists >; assumed to be on the VK_OEM_3 key");
+addToggleKey(W, "Arabic", "ذ", { key: "ذ", code: "Backquote", keyCode: 192 }, CAPTURED);
+add(W, "Arabic", "Shift + ] (>)", { key: ">", code: "BracketRight", keyCode: 221, shiftKey: true }, "none", CAPTURED, "README lists >, but it isn't a key the extension recognises");
 
-addToggleKey(W, "Hebrew", "; (left of 1)", { key: ";", code: "Backquote", keyCode: 192 }, "medium");
+addToggleKey(W, "Hebrew", "; (left of 1)", { key: ";", code: "Backquote", keyCode: 192 }, CAPTURED);
 
-addToggleKey(W, "Korean", "`", { key: "`", code: "Backquote", keyCode: 192 }, "medium");
-addToggleKey(W, "Chinese (Pinyin)", "`", { key: "`", code: "Backquote", keyCode: 192 }, "medium");
-addToggleKey(W, "Vietnamese", "`", { key: "`", code: "Backquote", keyCode: 192 }, "unverified");
+addToggleKey(W, "Korean", "`", { key: "`", code: "Backquote", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "Chinese (Pinyin)", "`", { key: "`", code: "Backquote", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "Vietnamese", "`", { key: "`", code: "Backquote", keyCode: 192 }, CAPTURED);
 
-addToggleKey(W, "India (General)", "`", { key: "`", code: "Backquote", keyCode: 192 }, "medium");
-addToggleKey(W, "India (Devanagari)", "ॊ", { key: "ॊ", code: "Backquote", keyCode: 192 }, "unverified");
-addToggleKey(W, "India (Bengali)", "॥", { key: "॥", code: "Backquote", keyCode: 192 }, "unverified");
-addToggleKey(W, "India (Nepali)", "ञ", { key: "ञ", code: "Backquote", keyCode: 192 }, "unverified");
+addToggleKey(W, "India (General)", "`", { key: "`", code: "Backquote", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "India (Devanagari)", "ॊ", { key: "ॊ", code: "Backquote", keyCode: 192 }, CAPTURED);
+addToggleKey(W, "India (Bengali)", "॥", { key: "॥", code: "Backquote", keyCode: 192 }, CAPTURED, "Bengali - INSCRIPT layout");
+addToggleKey(W, "India (Bengali, older layout)", "key left of 1 (no character)", { key: "Unidentified", code: "Backquote", keyCode: 192 }, CAPTURED, "matches through keyCode 192");
+addToggleKey(W, "India (Nepali)", "ञ", { key: "ञ", code: "Backquote", keyCode: 192 }, CAPTURED);
 
-addToggleKey(W, "Dutch", "@ (left of 1)", { key: "@", code: "Backquote", keyCode: 222 }, "unverified", "matches through key");
-addToggleKey(W, "Dutch", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, "unverified");
-addToggleKey(W, "Dutch", "ù", { key: "ù", code: "Quote", keyCode: 192 }, "unverified", "README lists ù; assumed to be on the VK_OEM_3 key");
+addToggleKey(W, "Dutch", "@ (left of 1)", { key: "@", code: "Backquote", keyCode: 222 }, CAPTURED, "matches through key");
+addToggleKey(W, "Dutch", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, CAPTURED);
+addToggleKey(W, "Dutch", "´ (dead key, next to Enter)", { key: "Dead", code: "Quote", keyCode: 192 }, CAPTURED, "matches through keyCode 192");
+addToggleKey(W, "Dutch", "Shift + ´ (` dead key)", { key: "Dead", code: "Quote", keyCode: 192, shiftKey: true }, CAPTURED, "matches through keyCode 192. README lists ù, which is typed with this dead key and then u");
 
 // ---------------------------------------------------------------------------------------
-// @ on layouts that need AltGr (Windows, above) or Option (macOS) for it
+// Linux: every layout, captured (tests/layouts-linux.js). Unlike Windows, AltGr + @ toggles,
+// and some dead keys send no keyup at all.
 // ---------------------------------------------------------------------------------------
-// Linux reports AltGr as its own modifier, without Ctrl or Alt, so @ toggles there
-for (const [layout, label, code, keyCode] of [
-    ["German", "AltGr + Q (@)", "KeyQ", 81],
-    ["French", "AltGr + à (@)", "Digit0", 48],
-    ["Spanish", "AltGr + 2 (@)", "Digit2", 50],
-    ["Italian", "AltGr + ò (@)", "Semicolon", 186],
-    ["Portuguese", "AltGr + 2 (@)", "Digit2", 50],
-])
-    add("linux", layout, label, { key: "@", code, keyCode, altGraph: true }, "toggle", "unverified",
-        "assumes Linux reports AltGr without Ctrl/Alt");
+for (const [layout, label, event, expect, note] of require("./layouts-linux"))
+    add("linux", layout, label, event, expect, CAPTURED, note);
 
+// ---------------------------------------------------------------------------------------
 // macOS: @ is typed with Option (which the extension reads as Alt), except on French
 add("mac", "German", "Option + L (@)", { key: "@", code: "KeyL", keyCode: 76, altKey: true }, "5x", "unverified",
     "Option counts as Alt, so @ gives 5x rather than a toggle");
@@ -173,7 +180,10 @@ add("mac", "Spanish", "Option + 2 (@)", { key: "@", code: "Digit2", keyCode: 50,
     "Option counts as Alt, so @ gives 5x rather than a toggle");
 add("mac", "French", "@ (key left of 1)", { key: "@", code: "Backquote", keyCode: 192 }, "toggle", "unverified");
 
-// IME switched on (Japanese / Chinese / Korean): keys the IME takes over report "Process" / 229
-add(W, "IME on", "key taken by the IME (Process, 229)", { key: "Process", code: "Backquote", keyCode: 229 }, "none", "unverified");
+// IME switched on (here Japanese, in the search box): while typing in the box the IME takes the
+// keys (Process / 229, and the extension ignores text fields anyway). Back on the page, Chrome
+// bypasses the IME and the key arrives as usual.
+add(W, "Japanese", "@ with the IME switched on (after typing in the search box)", { key: "@", code: "BracketLeft", keyCode: 192 }, "toggle", CAPTURED,
+    "captured by switching the IME on and typing in the search box, then pressing @ on the page");
 
 module.exports = fixtures;

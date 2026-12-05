@@ -24,16 +24,20 @@ macOS that can make the Dock flicker briefly when a run starts.
 | `extension.spec.js` | Installs the packaged extension (`manifest.json` + `src/`, exactly what ships) in Chromium and presses keys through Chrome's real input pipeline. |
 | `script.spec.js` | Loads the real script and CSS into a page and sends events with every field set exactly, for what real input can't control: precise timing, IME composition, AltGraph, unusual pages. |
 | `layouts.js` | Keyboard layouts: the event each key produces on each OS/layout, and the expected result. |
+| `layouts-linux.js` | The Linux entries, captured with real key presses (included by `layouts.js`). |
 | `helpers.js` | Shared setup. |
 | `fake-youtube.html` | The stand-in YouTube page. |
 | `key-capture.html` | Manual tool for recording real key events (below). |
+| `keyboard/` | Windows and Linux, run by hand: real key presses through the system on every layout (below). |
 
 ## What's covered
 
 - **Where it runs:** youtube.com and its subdomains, not other sites, not iframes; the manifest.
 - **Every keyboard layout in the README**, on Windows, macOS and Linux, with Ctrl / Win (Super,
   Cmd) / Alt (Option) / Shift / AltGr, dead keys, Caps Lock and IME keys. A test reads the
-  README's layout list, so a layout or key added there fails until it has a fixture.
+  README's layout list, so a layout or key added there fails until it has a fixture (or is
+  listed as a key that doesn't toggle, with the reason). The Windows and Linux fixtures are real
+  key presses on each layout (`npm run test:keyboard`), Japanese with its IME switched on too.
 - **Every modifier combination** (Ctrl, Alt, Meta, Shift: all 16) for every kind of key the code
   recognises, and look-alike keys that must do nothing (smart quotes, full-width ＠, ´, ...).
 - **Browser languages** (20 locales, including right-to-left).
@@ -49,8 +53,8 @@ macOS that can make the Dock flicker briefly when a run starts.
 - **No errors:** any uncaught error on the page, the extension's included, fails the test.
 
 Tests marked **[quirk]** lock in behaviour that is probably a bug, for example AltGr + `@` on
-German or French Windows shows the indicator but doesn't change the speed. A fix updates that
-test in the same commit and says why.
+German or French Windows does nothing (on Linux it toggles), while AltGr + `` ` `` (¦) on UK
+English Windows toggles. A fix updates that test in the same commit and says why.
 
 ## Real keyboards: `key-capture.html`
 
@@ -61,6 +65,40 @@ To check a layout, open `tests/key-capture.html` in Chrome on that machine, swit
 layout, click the video area and press keys. It shows what Chrome reports (`key`, `code`,
 `keyCode`, modifiers, AltGraph, IME composition) and what the real extension did. "Copy
 results" gives JSON to add to `layouts.js` with confidence `"captured"`.
+
+## Real key presses on Windows and Linux: `keyboard/run.js`
+
+```sh
+npm run test:keyboard                     # every layout in layouts.js for this system
+npm run test:keyboard -- German           # only layouts whose name contains "German"
+npm run test:keyboard -- --from windows   # press another system's entries here, record what happens
+npm run test:keyboard -- --install-languages   # Windows: add missing languages without asking
+```
+
+Run by hand, not part of `npm test`. It presses each of this system's entries in `layouts.js`
+through the system's own keyboard handling, so the layout turns it into a character and the
+system can take shortcuts, as with a physical keyboard:
+
+- **Windows:** `SendInput` by scan code (`keyboard/send-input.ps1`). Each layout is loaded for
+  the session only, so Windows' language settings don't change (checked at the end). Japanese,
+  Korean and Chinese keyboards are IMEs, which need their language installed: if one is missing,
+  it asks to install it for the run and removes it again at the end (`--install-languages`
+  answers yes in advance; without a yes it doesn't run). Skipped: Windows + number keys (Windows
+  opens taskbar apps with them).
+- **Linux (X11, including WSL):** XTest by keycode (`keyboard/send-input-linux.py`, needs only
+  Python 3 and the standard X libraries), with the layout set by `setxkbmap` and put back
+  afterwards. Under WSL the keys go only to Linux apps, not to Windows.
+
+It opens a real Chromium window with the extension, so don't use the keyboard or mouse while it
+runs (about a minute); keys are only sent while that window is focused and no modifier is held
+on the keyboard, and every key it presses is released again. A press that another app or the
+system takes (a global shortcut) is reported, and the window is brought back.
+
+It reports where the event Chrome delivers differs from the fixture, and where the extension
+doesn't do what the fixture expects, and saves every captured event to
+`test-results/keyboard-<system>.json`. `--from windows` is how the Linux entries were made:
+it presses the Windows entries' keys and records what Linux delivers, for
+`tests/layouts-linux.js`.
 
 ## Checking by hand
 

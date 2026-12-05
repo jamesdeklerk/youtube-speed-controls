@@ -3,7 +3,8 @@
   "private": true,
   "description": "Dev-only: automated tests. The extension itself has no dependencies.",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:keyboard": "node tests/keyboard/run.js"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2"

@@ -65,7 +65,13 @@ test.describe("where it runs", () => {
 // Keyboard layouts (tests/layouts.js)
 // ---------------------------------------------------------------------------------------
 test.describe("keyboard layouts", () => {
-    test("every key in the README's layout list has a fixture that toggles", () => {
+    // Keys the README lists that don't toggle on that layout (real key presses on Windows)
+    const README_KEYS_THAT_DONT_TOGGLE = {
+        "Arabic: >": "Shift + ] on Windows' Arabic layout, not a key the extension recognises",
+        "Dutch: ù": "not one key on Windows' Dutch layout: typed with the ´ dead key (which toggles), then u",
+    };
+
+    test("every key in the README's layout list has a fixture that toggles, or is a known exception", () => {
         const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
         // The first bullet list under "Non-US English Keyboard Usage"
         const sectionLines = readme.split("### Non-US English Keyboard Usage")[1].split("\n");
@@ -74,16 +80,25 @@ test.describe("keyboard layouts", () => {
         const lines = sectionLines.slice(start, end);
         expect(lines.length, "layouts found in the README").toBeGreaterThanOrEqual(18);
         const missing = [];
+        const exceptionsSeen = [];
         for (const line of lines) {
             const [name, keysText] = line.slice(2).split(/:\s(.+)/);
             const layout = name.split(" ")[0]; // "UK English" -> "UK", matched against "UK English"
             // Keys are the single characters, outside parentheses ("@ (i.e. Shift + 2)" -> "@")
             const keys = keysText.replace(/\([^)]*\)/g, "").split(/\s+/).filter(k => [...k].length === 1);
-            for (const key of keys)
-                if (!LAYOUTS.some(f => f.layout.startsWith(layout) && f.event.key === key && f.expect === "toggle"))
-                    missing.push(`${name}: ${key}`);
+            for (const key of keys) {
+                const id = `${name}: ${key}`;
+                const toggles = LAYOUTS.some(f => f.layout.startsWith(layout) && f.event.key === key && f.expect === "toggle");
+                if (id in README_KEYS_THAT_DONT_TOGGLE) {
+                    exceptionsSeen.push(id);
+                    expect(toggles, `${id} is listed as not toggling, but a fixture toggles`).toBe(false);
+                } else if (!toggles) {
+                    missing.push(id);
+                }
+            }
         }
         expect(missing).toEqual([]);
+        expect(exceptionsSeen.sort(), "every exception is still in the README").toEqual(Object.keys(README_KEYS_THAT_DONT_TOGGLE).sort());
     });
 
     for (const f of LAYOUTS) {

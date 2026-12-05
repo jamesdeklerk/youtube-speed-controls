@@ -42,6 +42,9 @@ Headless; runs on macOS, Linux and Windows. Run them before every commit.
   test in the same commit and says why.
 - When fixing a bug: add or change a test that fails before the fix and passes after, and
   check no other test changed.
+- On Windows and Linux, `npm run test:keyboard` presses every layout's keys through the system
+  itself and compares the events with `tests/layouts.js`. It takes over the keyboard for about a
+  minute, so it's run by hand, not by `npm test`.
 - Real keyboards: `tests/key-capture.html` records the events a real keyboard produces. Add
   results to `tests/layouts.js` with confidence `"captured"`.
 
