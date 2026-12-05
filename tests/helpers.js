@@ -99,9 +99,10 @@ const MODIFIER_KEYS = [
 ];
 
 class TrustedDriver extends Driver {
-    constructor(page, cdp) {
+    constructor(page, cdp, errors) {
         super(page);
         this.cdp = cdp;
+        this.errors = errors;
         this.lastPress = 0;
     }
 
@@ -109,6 +110,8 @@ class TrustedDriver extends Driver {
      * Press a key through Chrome's input pipeline (DevTools protocol) with the exact key, code,
      * keyCode and modifiers given. Modifiers go down first and up last, like a person types.
      * Waits between presses so none is debounced, unless { immediate: true }.
+     * AltGraph and IME composition can't be sent this way (AltGr arrives as Ctrl + Alt, as
+     * on Windows); script.spec.js covers them with exact synthetic events.
      */
     async press(event, { immediate = false } = {}) {
         if (!immediate) {
@@ -148,17 +151,16 @@ function packageExtension() {
 }
 
 // Chromium with the packaged extension. Every request is answered with the fake page; nothing
-// goes to the network.
-async function launchWithExtension({ locale = "en-US" } = {}) {
+// goes to the network. Launched once per test worker: on macOS each launch briefly registers
+// an app with the Dock, so launches are kept to a minimum.
+async function launchWithExtension() {
     const extensionDir = packageExtension();
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "ysc-profile-"));
     const context = await chromium.launchPersistentContext(profileDir, {
         channel: "chromium",
         headless: true,
-        locale,
         viewport: { width: 1280, height: 800 },
         args: [
-            `--lang=${locale}`,
             `--disable-extensions-except=${extensionDir}`,
             `--load-extension=${extensionDir}`,
         ],
@@ -177,14 +179,21 @@ async function launchWithExtension({ locale = "en-US" } = {}) {
     return context;
 }
 
-// Open a page and wait until the extension's content script has run (or check it never does)
-async function openPage(context, url = "https://www.youtube.com/watch?v=test", { expectExtension = true } = {}) {
+// Open a page and wait until the extension's content script has run (or check it never does).
+// `locale` sets the browser language the page sees (navigator.language, Accept-Language).
+async function openPage(context, url = "https://www.youtube.com/watch?v=test", { expectExtension = true, locale } = {}) {
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
+    if (locale)
+        await cdp.send("Emulation.setUserAgentOverride", { userAgent: await page.evaluate(() => navigator.userAgent), acceptLanguage: locale });
 
     // Content scripts run in an "isolated world" named after the extension
     const worlds = [];
     cdp.on("Runtime.executionContextCreated", e => worlds.push(e.context));
+    // Uncaught errors from any script on the page, the extension's included
+    const errors = [];
+    cdp.on("Runtime.exceptionThrown", e => errors.push(e.exceptionDetails.exception
+        ? e.exceptionDetails.exception.description : e.exceptionDetails.text));
     await cdp.send("Runtime.enable");
     await page.goto(url);
     const injected = () => worlds.some(c => c.auxData && c.auxData.type === "isolated" && c.name === MANIFEST.name);
@@ -199,7 +208,7 @@ async function openPage(context, url = "https://www.youtube.com/watch?v=test", {
     // The extension ignores presses in the first 100ms after page load (see the debounce quirk
     // test in script.spec.js), so don't press before then.
     await page.waitForFunction(ms => performance.now() > ms, SAFE_GAP_MS);
-    return new TrustedDriver(page, cdp);
+    return new TrustedDriver(page, cdp, errors);
 }
 
 const extensionTest = base.extend({
@@ -210,13 +219,16 @@ const extensionTest = base.extend({
     }, { scope: "worker" }],
 
     openPage: async ({ extensionContext }, use) => {
-        const pages = [];
+        const drivers = [];
         await use(async (...args) => {
             const driver = await openPage(extensionContext, ...args);
-            pages.push(driver.page);
+            drivers.push(driver);
             return driver;
         });
-        for (const page of pages) await page.close();
+        for (const driver of drivers) {
+            await driver.page.close();
+            expect(driver.errors, "uncaught errors on the page").toEqual([]);
+        }
     },
 });
 
@@ -259,6 +271,8 @@ const scriptTest = base.extend({
     // Open the fake page (optionally with different <body> content) and load the real script
     // and CSS into it, the way the browser loads a content script once the page is ready.
     openScriptPage: async ({ page }, use) => {
+        const errors = [];
+        page.on("pageerror", error => errors.push(error.message));
         await use(async (bodyHtml) => {
             const html = bodyHtml === undefined ? FAKE_PAGE
                 : `<!DOCTYPE html><html><head><style>html,body{margin:0}</style></head><body>${bodyHtml}</body></html>`;
@@ -269,7 +283,8 @@ const scriptTest = base.extend({
             await page.addScriptTag({ path: SCRIPT });
             return new ScriptDriver(page);
         });
+        expect(errors, "uncaught errors on the page").toEqual([]);
     },
 });
 
-module.exports = { extensionTest, scriptTest, expect, launchWithExtension, openPage, MANIFEST, SAFE_GAP_MS, BACKTICK, ROOT };
+module.exports = { extensionTest, scriptTest, expect, MANIFEST, SAFE_GAP_MS, BACKTICK, ROOT };

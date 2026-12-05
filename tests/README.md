@@ -12,8 +12,10 @@ npm test                         # everything, headless
 npx playwright test -g German    # only tests whose name contains "German"
 ```
 
-Works the same on macOS, Linux and Windows. Nothing goes to the network: every page is a
-local stand-in (`fake-youtube.html`).
+Works the same on macOS, Linux and Windows. Everything runs headless and nothing goes to the
+network: every page is a local stand-in (`fake-youtube.html`). The extension tests need the
+full Chromium build (the only one that loads extensions), started once per test worker; on
+macOS that can make the Dock flicker briefly when a run starts.
 
 ## Files
 
@@ -39,7 +41,9 @@ local stand-in (`fake-youtube.html`).
 - **Typing:** search box, comments, textarea, and which focused elements block the shortcut.
 - **Not interfering:** key events reach YouTube uncancelled; the extension's code is hidden
   from the page; the indicator doesn't block clicks.
-- **The speed indicator:** text, position, look, timing, following the video, edge cases.
+- **The speed indicator:** text, position, look, timing, following the video, fullscreen,
+  edge cases.
+- **No errors:** any uncaught error on the page, the extension's included, fails the test.
 
 Tests marked **[quirk]** lock in behaviour that is probably a bug, for example AltGr + `@` on
 German or French Windows shows the indicator but doesn't change the speed. A fix updates that

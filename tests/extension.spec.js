@@ -1,6 +1,6 @@
 // The packaged extension installed in Chromium, driven with trusted key input.
 // These tests lock in the current behaviour: see tests/README.md before changing one.
-const { extensionTest: test, expect, launchWithExtension, openPage, MANIFEST, SAFE_GAP_MS, BACKTICK } = require("./helpers");
+const { extensionTest: test, expect, MANIFEST, SAFE_GAP_MS, BACKTICK } = require("./helpers");
 const LAYOUTS = require("./layouts");
 
 // ---------------------------------------------------------------------------------------
@@ -228,12 +228,16 @@ test("key events still reach the page, uncancelled", async ({ openPage }) => {
     await yt.page.evaluate(() => {
         window.seen = [];
         for (const type of ["keydown", "keyup"])
-            document.addEventListener(type, e => window.seen.push([e.type, e.key, e.defaultPrevented]));
+            document.addEventListener(type, e => {
+                if (e.key === "`") window.seen.push([e.type, e.defaultPrevented]);
+            });
     });
-    await yt.press(BACKTICK);
-    await yt.page.waitForTimeout(50);
-    expect(await yt.page.evaluate(() => window.seen)).toEqual([["keydown", "`", false], ["keyup", "`", false]]);
-    expect(await yt.speeds()).toEqual([2]);
+    for (const modifiers of [{}, { ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
+        await yt.page.evaluate(() => { window.seen = []; });
+        await yt.press({ ...BACKTICK, ...modifiers });
+        expect(await yt.page.evaluate(() => window.seen), JSON.stringify(modifiers)).toEqual([["keydown", false], ["keyup", false]]);
+    }
+    expect(await yt.speeds(), "last press was Meta + `").toEqual([4]);
 });
 
 test("the extension's code is invisible to the page (isolated world)", async ({ openPage }) => {
@@ -293,18 +297,13 @@ test.describe("speeds", () => {
 
     for (const locale of ["en-US", "en-GB", "de-DE", "fr-FR", "es-ES", "pt-PT", "it-IT", "nl-NL", "pl-PL", "ru-RU",
         "tr-TR", "ar-SA", "he-IL", "hi-IN", "bn-IN", "ne-NP", "ja-JP", "zh-CN", "ko-KR", "vi-VN"]) {
-        test(`browser language ${locale}: works the same`, async () => {
-            const context = await launchWithExtension({ locale });
-            try {
-                const yt = await openPage(context);
-                expect(await yt.page.evaluate(() => navigator.language)).toBe(locale);
-                await yt.press(BACKTICK);
-                expect(await yt.speeds()).toEqual([2]);
-                await yt.press({ ...BACKTICK, ctrlKey: true });
-                expect(await yt.speeds()).toEqual([3]);
-            } finally {
-                await context.cleanup();
-            }
+        test(`browser language ${locale}: works the same`, async ({ openPage }) => {
+            const yt = await openPage(undefined, { locale });
+            expect(await yt.page.evaluate(() => navigator.language)).toBe(locale);
+            await yt.press(BACKTICK);
+            expect(await yt.speeds()).toEqual([2]);
+            await yt.press({ ...BACKTICK, ctrlKey: true });
+            expect(await yt.speeds()).toEqual([3]);
         });
     }
 });
@@ -383,6 +382,20 @@ test.describe("speed indicator", () => {
         const indicator = await yt.indicator();
         expect(indicator.left).toBe(`${box.x + box.width / 2}px`);
         expect(indicator.top).toBe(`${box.y + box.height / 2}px`);
+    });
+
+    test("fullscreen: the speed changes, but the indicator stays outside the fullscreen player, so it can't be seen [quirk]", async ({ openPage }) => {
+        const yt = await openPage();
+        const fullscreen = await yt.cdp.send("Runtime.evaluate", {
+            expression: "document.getElementById('player').requestFullscreen().then(() => document.fullscreenElement.id)",
+            userGesture: true, awaitPromise: true,
+        });
+        expect(fullscreen.result.value).toBe("player");
+        await yt.press(BACKTICK);
+        expect(await yt.speeds()).toEqual([2]);
+        expect(await yt.indicator()).toMatchObject({ text: "2x", display: "inline-flex", parentIsBody: true });
+        expect(await yt.page.evaluate(() =>
+            document.fullscreenElement.contains(document.getElementById("youtube-extension-speed-indicator")))).toBe(false);
     });
 
     test("doesn't block clicks on the video", async ({ openPage }) => {

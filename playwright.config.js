@@ -10,8 +10,8 @@ module.exports = defineConfig({
     reporter: [["list"]],
     timeout: 60000,
     use: {
-        // Playwright's full Chromium build, which supports loading extensions in headless mode
-        channel: "chromium",
+        // Chromium's headless shell: never shows up in the macOS Dock. The extension tests
+        // launch the full Chromium build themselves, as only it can load extensions.
         headless: true,
     },
 });

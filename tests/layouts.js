@@ -88,8 +88,8 @@ add(W, "US-International", "Shift + ' (dead key)", { key: "Dead", code: "Quote",
 addToggleKey(W, "US-International", "Shift + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, shiftKey: true }, "medium");
 
 addToggleKey(W, "UK English", "`", { key: "`", code: "Backquote", keyCode: 223 }, "medium", "matches through key; keyCode is 223 on UK");
-addToggleKey(W, "UK English", "' (next to Enter)", { key: "'", code: "Backslash", keyCode: 192 }, "medium");
-addToggleKey(W, "UK English", "Shift + ' (@)", { key: "@", code: "Backslash", keyCode: 192, shiftKey: true }, "medium");
+addToggleKey(W, "UK English", "' (next to Enter)", { key: "'", code: "Quote", keyCode: 192 }, "medium");
+addToggleKey(W, "UK English", "Shift + ' (@)", { key: "@", code: "Quote", keyCode: 192, shiftKey: true }, "medium");
 addToggleKey(W, "UK English", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, "medium");
 add(W, "UK English", "AltGr + ` (¦)", { key: "¦", code: "Backquote", keyCode: 223, ...ALTGR }, "none", "medium");
 
