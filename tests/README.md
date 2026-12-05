@@ -28,7 +28,7 @@ macOS that can make the Dock flicker briefly when a run starts.
 | `helpers.js` | Shared setup. |
 | `fake-youtube.html` | The stand-in YouTube page. |
 | `key-capture.html` | Manual tool for recording real key events (below). |
-| `keyboard/` | Windows and Linux, run by hand: real key presses through the system on every layout (below). |
+| `keyboard/` | Windows, macOS and Linux, run by hand: real key presses through the system on every layout (below). |
 
 ## What's covered
 
@@ -66,7 +66,7 @@ layout, click the video area and press keys. It shows what Chrome reports (`key`
 `keyCode`, modifiers, AltGraph, IME composition) and what the real extension did. "Copy
 results" gives JSON to add to `layouts.js` with confidence `"captured"`.
 
-## Real key presses on Windows and Linux: `keyboard/run.js`
+## Real key presses on Windows, macOS and Linux: `keyboard/run.js`
 
 ```sh
 npm run test:keyboard                     # every layout in layouts.js for this system
@@ -85,6 +85,13 @@ system can take shortcuts, as with a physical keyboard:
   it asks to install it for the run and removes it again at the end (`--install-languages`
   answers yes in advance; without a yes it doesn't run). Skipped: Windows + number keys (Windows
   opens taskbar apps with them).
+- **macOS:** Quartz key events by virtual key code (`keyboard/send-input-macos.js`, run with
+  the system's `osascript -l JavaScript`, so nothing to install). The terminal must be allowed
+  under System Settings > Privacy & Security > Accessibility, or it stops and says so. Layouts are chosen through macOS' input sources
+  (ones that weren't enabled are enabled for the run and removed again; checked at the end).
+  The key codes are those of an ANSI keyboard, so on ISO layouts (German, French, Spanish) the
+  key left of 1 and the like can differ from an ISO keyboard's; the fixtures there are still
+  unverified. Command + `` ` `` is taken by macOS (switches windows), so no key reaches Chrome.
 - **Linux (X11, including WSL):** XTest by keycode (`keyboard/send-input-linux.py`, needs only
   Python 3 and the standard X libraries), with the layout set by `setxkbmap` and put back
   afterwards. Under WSL the keys go only to Linux apps, not to Windows.

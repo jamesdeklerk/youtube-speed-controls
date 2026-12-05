@@ -1,4 +1,4 @@
-// Real keyboard input on Windows and Linux: checks this system's entries in tests/layouts.js
+// Real keyboard input on Windows, macOS and Linux: checks this system's entries in tests/layouts.js
 // against what the system and Chrome actually produce. Run by hand, not part of `npm test`:
 //
 //     npm run test:keyboard                       every layout for this system
@@ -18,6 +18,10 @@
 //   end). Japanese, Korean and Chinese keyboards are IMEs, which need their language installed:
 //   missing ones are installed for the run if you agree, and removed at the end. Skipped:
 //   Windows + number keys (Windows opens taskbar apps with them).
+// - macOS: Quartz key events by key code (send-input-macos.js, run with osascript, so nothing to
+//   install), with the layout chosen through the text input services; layouts that weren't
+//   enabled are enabled for the run and removed again. The terminal needs Accessibility access
+//   (System Settings > Privacy & Security).
 // - Linux (X11, including WSL): XTest by keycode (send-input-linux.py), with the layout set by
 //   setxkbmap and put back afterwards. Keys go only to X11 apps, not to Windows under WSL.
 //
@@ -71,6 +75,31 @@ const SYSTEMS = {
         settings: () => execFileSync("reg", ["query", "HKCU\\Keyboard Layout\\Preload"], { encoding: "utf8" }),
         settingsName: "Windows' saved keyboard layouts",
     },
+    darwin: {
+        os: "mac",
+        helper: ["osascript", ["-l", "JavaScript", path.join(__dirname, "send-input-macos.js")]],
+        oneCommandPerRun: true,
+        chromiumArgs: [],
+        // The helper finds the browser by its profile folder, not by a window title
+        targetIsProfile: true,
+        // macOS keyboard layout IDs
+        layouts: {
+            "US English": "com.apple.keylayout.US", "German": "com.apple.keylayout.German",
+            "French": "com.apple.keylayout.French", "Spanish": "com.apple.keylayout.Spanish",
+        },
+        // Virtual key codes (kVK_*): [code, unused]. Option is Alt, Command is Meta.
+        keys: {
+            Backquote: [0x32, 0], Quote: [0x27, 0], Semicolon: [0x29, 0], Minus: [0x1B, 0],
+            BracketLeft: [0x21, 0], BracketRight: [0x1E, 0], Backslash: [0x2A, 0], KeyQ: [0x0C, 0],
+            KeyL: [0x25, 0], Escape: [0x35, 0], Digit1: [0x12, 0], Digit2: [0x13, 0], Digit3: [0x14, 0],
+            Digit4: [0x15, 0], Digit5: [0x17, 0], Digit6: [0x16, 0], Digit7: [0x1A, 0], Digit8: [0x1C, 0],
+            Digit9: [0x19, 0], Digit0: [0x1D, 0], ControlLeft: [0x3B, 0], AltLeft: [0x3A, 0],
+            AltRight: [0x3D, 0], MetaLeft: [0x37, 0], ShiftLeft: [0x38, 0],
+        },
+        skip: () => null,
+        settings: () => execFileSync("defaults", ["read", "com.apple.HIToolbox", "AppleEnabledInputSources"], { encoding: "utf8" }),
+        settingsName: "macOS' enabled keyboard layouts",
+    },
     linux: {
         os: "linux",
         helper: ["python3", [path.join(__dirname, "send-input-linux.py")]],
@@ -100,11 +129,13 @@ const SYSTEMS = {
 
 const SYSTEM = SYSTEMS[process.platform];
 if (!SYSTEM) {
-    console.log("This check runs on Windows and Linux. Elsewhere, use tests/key-capture.html (see tests/README.md).");
+    console.log("This check runs on Windows, macOS and Linux. Elsewhere, use tests/key-capture.html (see tests/README.md).");
     process.exit(0);
 }
 
 const TOKEN = `YSC-keyboard-check-${process.pid}`;
+// What the helper looks for to find the test window: its title, or on macOS its profile folder
+let target = TOKEN;
 const OUTPUT = path.join(ROOT, "test-results", `keyboard-${SYSTEM.os}.json`);
 
 // ---------------------------------------------------------------------------------------
@@ -113,9 +144,10 @@ const OUTPUT = path.join(ROOT, "test-results", `keyboard-${SYSTEM.os}.json`);
 class Input {
     constructor() {
         const [command, args] = SYSTEM.helper;
-        this.process = spawn(command, args, { stdio: ["pipe", "pipe", "inherit"] });
         this.replies = [];
         this.waiting = [];
+        if (SYSTEM.oneCommandPerRun) { this.replies.push("ready"); return; }
+        this.process = spawn(command, args, { stdio: ["pipe", "pipe", "inherit"] });
         readline.createInterface({ input: this.process.stdout }).on("line", line => {
             const reply = JSON.parse(line).result;
             const resolve = this.waiting.shift();
@@ -128,13 +160,21 @@ class Input {
     }
 
     async send(...command) {
-        this.process.stdin.write(command.join(" ") + "\n");
-        const reply = await this.next();
+        let reply;
+        if (SYSTEM.oneCommandPerRun) {
+            const [program, args] = SYSTEM.helper;
+            const out = execFileSync(program, [...args, ...command], { encoding: "utf8" });
+            reply = JSON.parse(out).result;
+        } else {
+            this.process.stdin.write(command.join(" ") + "\n");
+            reply = await this.next();
+        }
         if (typeof reply === "string" && reply.startsWith("error:")) throw new Error(`${command[0]}: ${reply}`);
         return reply;
     }
 
     close() {
+        if (!this.process) return;
         this.process.stdin.end("exit\n");
     }
 }
@@ -247,7 +287,7 @@ async function main() {
         }
     }
 
-    console.log(`Opening a Chromium window and pressing keys through ${SYSTEM.os === "windows" ? "Windows" : "X11"}.`);
+    console.log(`Opening a Chromium window and pressing keys through ${{ windows: "Windows", mac: "macOS", linux: "X11" }[SYSTEM.os]}.`);
     console.log("Don't use the keyboard or mouse until it finishes (about a minute).\n");
 
     const input = new Input();
@@ -256,6 +296,7 @@ async function main() {
 
     const extensionDir = packageExtension();
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "ysc-profile-"));
+    if (SYSTEM.targetIsProfile) target = profileDir;
     const context = await chromium.launchPersistentContext(profileDir, {
         channel: "chromium",
         headless: false,
@@ -269,7 +310,7 @@ async function main() {
     let stopped = null;
 
     const cleanup = async () => {
-        if (originalLayout) await input.send("activate", TOKEN, originalLayout).catch(() => {});
+        if (originalLayout) await input.send("activate", target, originalLayout).catch(() => {});
         for (const layout of loaded) await input.send("unload", layout).catch(() => {});
         input.close();
         await context.close().catch(() => {});
@@ -305,33 +346,33 @@ async function main() {
         await page.bringToFront();
         await page.waitForTimeout(500);
 
-        if (!await input.send("focus", TOKEN))
-            throw new Error(`Couldn't bring the test window to the front (in front: "${await input.send("foreground")}")`);
-        originalLayout = await input.send("window-layout", TOKEN);
+        if (!await input.send("focus", target))
+            throw new Error(`Couldn't bring the test window to the front (in front: "${await input.send("foreground", target)}")`);
+        originalLayout = await input.send("window-layout", target);
 
         let lastPress = 0;
         const refocus = async () => {
-            if (!await input.send("focus", TOKEN))
-                throw new Error(`The test window isn't in front any more ("${await input.send("foreground")}" is), so no more keys were sent`);
+            if (!await input.send("focus", target))
+                throw new Error(`The test window isn't in front any more ("${await input.send("foreground", target)}" is), so no more keys were sent`);
         };
         // Press a key. Returns the title of the window that took it, if the system or another app
         // (a global shortcut) took it, after bringing the test window back to the front.
         const press = async (event) => {
             const wait = lastPress + SAFE_GAP_MS - Date.now();
             if (wait > 0) await page.waitForTimeout(wait);
-            let reply = await input.send("press", TOKEN, stepsFor(event));
+            let reply = await input.send("press", target, stepsFor(event));
             if (reply === "not-foreground") {
                 await refocus();
-                reply = await input.send("press", TOKEN, stepsFor(event));
+                reply = await input.send("press", target, stepsFor(event));
             }
             lastPress = Date.now();
             if (reply === "modifier-held")
-                throw new Error("Shift, Ctrl, Alt or Windows/Super was held down on the keyboard for 5 seconds, so no more keys were sent");
+                throw new Error("Shift, Ctrl, Alt or Windows/Super/Command was held down on the keyboard for 5 seconds, so no more keys were sent");
             if (reply !== "ok" && reply !== "taken")
                 throw new Error(`Pressing a key failed: ${reply}`);
             await page.waitForTimeout(100);
-            const front = await input.send("foreground");
-            if (reply === "taken" || !front.includes(TOKEN)) {
+            const front = await input.send("foreground", target);
+            if (reply === "taken" || !front.includes(target)) {
                 await refocus();
                 return front || "(no window)";
             }
@@ -353,14 +394,14 @@ async function main() {
 
             const id = await input.send("load", SYSTEM.layouts[layout]);
             if (!sessionLayouts.includes(id) && !loaded.includes(id)) loaded.push(id);
-            if (await input.send("activate", TOKEN, id).catch(() => null) !== id)
+            if (await input.send("activate", target, id).catch(() => null) !== id)
                 throw new Error(`Couldn't switch to the ${layout} layout (${SYSTEM.layouts[layout]})`);
 
             for (const fixture of layoutFixtures) {
                 const event = fixture.event;
                 const skipReason = SYSTEM.skip(event);
                 if (skipReason) { results.push({ fixture, skipped: skipReason }); continue; }
-                if (await input.send("window-layout", TOKEN) !== id) await input.send("activate", TOKEN, id);
+                if (await input.send("window-layout", target) !== id) await input.send("activate", target, id);
 
                 await page.evaluate(() => {
                     document.querySelectorAll("video").forEach(v => { v.playbackRate = 1; });
@@ -388,7 +429,7 @@ async function main() {
                         ? (state.keyup ? ["expected no keyup, but one reached the page"] : state.keydown ? eventDifferences(event, state.keydown) : ["no keydown either"])
                         : state.keyup ? eventDifferences(event, state.keyup) : ["no keyup reached the page"],
                     outcomeMatches: outcome === fixture.expect,
-                    layoutSwitched: await input.send("window-layout", TOKEN) !== id,
+                    layoutSwitched: await input.send("window-layout", target) !== id,
                 });
 
                 // Clear a pending dead key so it doesn't combine with the next press
