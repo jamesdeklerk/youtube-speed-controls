@@ -152,6 +152,27 @@ addToggleKey(W, "Dutch", "@ (left of 1)", { key: "@", code: "Backquote", keyCode
 addToggleKey(W, "Dutch", "Shift + 2 (\")", { key: '"', code: "Digit2", keyCode: 50, shiftKey: true }, "unverified");
 addToggleKey(W, "Dutch", "ù", { key: "ù", code: "Quote", keyCode: 192 }, "unverified", "README lists ù; assumed to be on the VK_OEM_3 key");
 
+// ---------------------------------------------------------------------------------------
+// @ on layouts that need AltGr (Windows, above) or Option (macOS) for it
+// ---------------------------------------------------------------------------------------
+// Linux reports AltGr as its own modifier, without Ctrl or Alt, so @ toggles there
+for (const [layout, label, code, keyCode] of [
+    ["German", "AltGr + Q (@)", "KeyQ", 81],
+    ["French", "AltGr + à (@)", "Digit0", 48],
+    ["Spanish", "AltGr + 2 (@)", "Digit2", 50],
+    ["Italian", "AltGr + ò (@)", "Semicolon", 186],
+    ["Portuguese", "AltGr + 2 (@)", "Digit2", 50],
+])
+    add("linux", layout, label, { key: "@", code, keyCode, altGraph: true }, "toggle", "unverified",
+        "assumes Linux reports AltGr without Ctrl/Alt");
+
+// macOS: @ is typed with Option (which the extension reads as Alt), except on French
+add("mac", "German", "Option + L (@)", { key: "@", code: "KeyL", keyCode: 76, altKey: true }, "5x", "unverified",
+    "Option counts as Alt, so @ gives 5x rather than a toggle");
+add("mac", "Spanish", "Option + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, altKey: true }, "5x", "unverified",
+    "Option counts as Alt, so @ gives 5x rather than a toggle");
+add("mac", "French", "@ (key left of 1)", { key: "@", code: "Backquote", keyCode: 192 }, "toggle", "unverified");
+
 // IME switched on (Japanese / Chinese / Korean): keys the IME takes over report "Process" / 229
 add(W, "IME on", "key taken by the IME (Process, 229)", { key: "Process", code: "Backquote", keyCode: 229 }, "none", "unverified");
 

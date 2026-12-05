@@ -7,7 +7,7 @@ and has to be made on purpose. They run the real extension code: nothing is copi
 
 ```sh
 npm install                      # once
-npx playwright install chromium  # once
+npx playwright install chromium  # once (on Linux: npx playwright install --with-deps chromium)
 npm test                         # everything, headless
 npx playwright test -g German    # only tests whose name contains "German"
 ```

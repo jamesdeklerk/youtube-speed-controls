@@ -86,11 +86,12 @@
             });
 
             let before = null;
-            let indicatorBefore = null;
+            let animationBefore = null;
 
-            const indicatorState = () => {
+            // The indicator's current animation: the extension starts a new one each time it shows it
+            const indicatorAnimation = () => {
                 const el = document.getElementById("youtube-extension-speed-indicator");
-                return el ? `${el.textContent}|${el.style.display}|${el.getAnimations().length}` : null;
+                return el ? el.getAnimations()[0] || null : null;
             };
 
             // Capture phase on window: runs BEFORE the extension's listener on document
@@ -98,7 +99,7 @@
             window.addEventListener("keyup", e => {
                 if (ignore(e)) return;
                 before = video.playbackRate;
-                indicatorBefore = indicatorState();
+                animationBefore = indicatorAnimation();
             }, true);
 
             // Bubble phase on window: runs AFTER the extension's listener on document
@@ -106,8 +107,8 @@
                 if (ignore(e)) return;
                 const d = describe(e);
                 const after = video.playbackRate;
-                const ind = indicatorState();
-                const indicatorShown = e.type === "keyup" && ind !== null && ind !== indicatorBefore && ind.includes("inline-flex");
+                const animation = indicatorAnimation();
+                const indicatorShown = e.type === "keyup" && animation !== null && animation !== animationBefore;
                 const speedChanged = before !== after;
 
                 // What the extension did (only keyup matters to the current code)

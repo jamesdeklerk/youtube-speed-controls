@@ -276,7 +276,9 @@ const scriptTest = base.extend({
         await use(async (bodyHtml) => {
             const html = bodyHtml === undefined ? FAKE_PAGE
                 : `<!DOCTYPE html><html><head><style>html,body{margin:0}</style></head><body>${bodyHtml}</body></html>`;
-            await page.route("https://page.test/", route => route.fulfill({ contentType: "text/html", body: html }));
+            await page.route("**/*", route => route.request().url() === "https://page.test/"
+                ? route.fulfill({ contentType: "text/html", body: html })
+                : route.fulfill({ status: 404, body: "" }));
             await page.setViewportSize({ width: 1280, height: 800 });
             await page.goto("https://page.test/");
             await page.addStyleTag({ path: STYLES });

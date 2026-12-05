@@ -27,11 +27,11 @@ About 50,000 people use it, on many operating systems, keyboard layouts and lang
 
 ```sh
 npm install
-npx playwright install chromium
+npx playwright install chromium   # Linux: --with-deps chromium
 npm test
 ```
 
-Headless; runs on macOS, Linux and Windows.
+Headless; runs on macOS, Linux and Windows. Run them before every commit.
 
 - `tests/extension.spec.js`: the packaged extension in Chromium on a fake youtube.com page,
   with trusted key input. Every layout in `tests/layouts.js`, every modifier combination, text

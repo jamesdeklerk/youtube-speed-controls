@@ -294,10 +294,15 @@ test.describe("speeds", () => {
         await yt.press(BACKTICK);
         expect(await yt.speeds()).toEqual([2, 2]);
     });
+});
 
+// ---------------------------------------------------------------------------------------
+// Browser languages (the keyboard layout is covered above; this is the browser's language)
+// ---------------------------------------------------------------------------------------
+test.describe("browser languages", () => {
     for (const locale of ["en-US", "en-GB", "de-DE", "fr-FR", "es-ES", "pt-PT", "it-IT", "nl-NL", "pl-PL", "ru-RU",
         "tr-TR", "ar-SA", "he-IL", "hi-IN", "bn-IN", "ne-NP", "ja-JP", "zh-CN", "ko-KR", "vi-VN"]) {
-        test(`browser language ${locale}: works the same`, async ({ openPage }) => {
+        test(`${locale}: works the same`, async ({ openPage }) => {
             const yt = await openPage(undefined, { locale });
             expect(await yt.page.evaluate(() => navigator.language)).toBe(locale);
             await yt.press(BACKTICK);

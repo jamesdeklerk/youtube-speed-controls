@@ -3,6 +3,7 @@
 // and unusual page structures. Tests marked "quirk" lock in current behaviour that may be a
 // bug: see tests/README.md before changing one.
 const path = require("path");
+const { pathToFileURL } = require("url");
 const { scriptTest: test, expect, BACKTICK, ROOT } = require("./helpers");
 
 const CTRL_BACKTICK = { ...BACKTICK, ctrlKey: true };
@@ -266,12 +267,14 @@ test.describe("speed indicator", () => {
 // The key capture tool (tests/key-capture.html) works
 // ---------------------------------------------------------------------------------------
 test("key-capture page records the event and what the extension did", async ({ page }) => {
-    await page.goto("file://" + path.join(ROOT, "tests/key-capture.html"));
+    await page.goto(pathToFileURL(path.join(ROOT, "tests/key-capture.html")).href);
     await page.click("video");
     await page.waitForFunction(() => performance.now() > 150); // see the page-load debounce quirk
-    await page.keyboard.press("Backquote");
-    const rows = JSON.parse(await page.inputValue("#output"));
-    const keyup = rows.find(r => r.event.type === "keyup");
-    expect(keyup.event).toMatchObject({ key: "`", code: "Backquote", keyCode: 192 });
-    expect(keyup.result.outcome).toBe("1x -> 2x");
+    for (const key of ["Backquote", "Control+Backquote", "Control+Backquote", "Digit1"]) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(150);
+    }
+    const keyups = JSON.parse(await page.inputValue("#output")).filter(r => r.event.type === "keyup");
+    expect(keyups[0].event).toMatchObject({ key: "`", code: "Backquote", keyCode: 192 });
+    expect(keyups.map(r => r.result.outcome)).toEqual(["1x -> 2x", "2x -> 3x", "indicator only (3x)", "nothing"]);
 });
