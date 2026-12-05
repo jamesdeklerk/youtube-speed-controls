@@ -1,6 +1,8 @@
 // The packaged extension installed in Chromium, driven with trusted key input.
 // These tests lock in the current behaviour: see tests/README.md before changing one.
-const { extensionTest: test, expect, MANIFEST, SAFE_GAP_MS, BACKTICK } = require("./helpers");
+const fs = require("fs");
+const path = require("path");
+const { extensionTest: test, expect, MANIFEST, SAFE_GAP_MS, BACKTICK, ROOT } = require("./helpers");
 const LAYOUTS = require("./layouts");
 
 // ---------------------------------------------------------------------------------------
@@ -63,6 +65,27 @@ test.describe("where it runs", () => {
 // Keyboard layouts (tests/layouts.js)
 // ---------------------------------------------------------------------------------------
 test.describe("keyboard layouts", () => {
+    test("every key in the README's layout list has a fixture that toggles", () => {
+        const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+        // The first bullet list under "Non-US English Keyboard Usage"
+        const sectionLines = readme.split("### Non-US English Keyboard Usage")[1].split("\n");
+        const start = sectionLines.findIndex(l => l.startsWith("- "));
+        const end = sectionLines.findIndex((l, i) => i > start && !l.startsWith("- "));
+        const lines = sectionLines.slice(start, end);
+        expect(lines.length, "layouts found in the README").toBeGreaterThanOrEqual(18);
+        const missing = [];
+        for (const line of lines) {
+            const [name, keysText] = line.slice(2).split(/:\s(.+)/);
+            const layout = name.split(" ")[0]; // "UK English" -> "UK", matched against "UK English"
+            // Keys are the single characters, outside parentheses ("@ (i.e. Shift + 2)" -> "@")
+            const keys = keysText.replace(/\([^)]*\)/g, "").split(/\s+/).filter(k => [...k].length === 1);
+            for (const key of keys)
+                if (!LAYOUTS.some(f => f.layout.startsWith(layout) && f.event.key === key && f.expect === "toggle"))
+                    missing.push(`${name}: ${key}`);
+        }
+        expect(missing).toEqual([]);
+    });
+
     for (const f of LAYOUTS) {
         test(`${f.os} / ${f.layout}: ${f.label} -> ${f.expect}`, async ({ openPage }) => {
             const yt = await openPage();
