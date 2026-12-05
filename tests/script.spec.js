@@ -183,6 +183,15 @@ test("videos at different speeds each toggle on their own [quirk]", async ({ ope
     expect(await p.speeds()).toEqual([2, 1, 1]);
 });
 
+test("a video inside a shadow root isn't found, so it isn't changed [quirk]", async ({ openScriptPage }) => {
+    const p = await openScriptPage(video("") + `<div id="host"></div>`);
+    const shadowSpeed = () => p.page.evaluate(() => document.getElementById("host").shadowRoot.querySelector("video").playbackRate);
+    await p.page.evaluate(v => { document.getElementById("host").attachShadow({ mode: "open" }).innerHTML = v; }, video(""));
+    await p.press(BACKTICK);
+    expect(await p.speeds()).toEqual([2]);
+    expect(await shadowSpeed()).toBe(1);
+});
+
 test("no videos: nothing happens and no indicator is created", async ({ openScriptPage }) => {
     const p = await openScriptPage("");
     await p.press(BACKTICK);

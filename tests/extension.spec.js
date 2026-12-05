@@ -192,6 +192,27 @@ test.describe("US keyboard", () => {
         });
     }
 
+    // The extension reads the modifiers when the key is released
+    for (const [modifier, bit] of [
+        [{ key: "Control", code: "ControlLeft", keyCode: 17 }, 2],
+        [{ key: "Alt", code: "AltLeft", keyCode: 18 }, 1],
+        [{ key: "Meta", code: "MetaLeft", keyCode: 91 }, 4],
+    ]) {
+        test(`releasing ${modifier.key} before \` toggles instead [quirk]`, async ({ openPage }) => {
+            const yt = await openPage();
+            await yt.send("rawKeyDown", modifier, bit);
+            await yt.send("rawKeyDown", BACKTICK, bit);
+            await yt.send("keyUp", modifier, 0);
+            await yt.send("keyUp", BACKTICK, 0);
+            expect(await yt.speeds()).toEqual([2]);
+        });
+    }
+
+    test("Caps Lock on: German Ö still toggles (keyCode 192)", async ({ openPage }) => {
+        const yt = await openPage();
+        await yt.expectOutcome({ key: "Ö", code: "Semicolon", keyCode: 192 }, "toggle");
+    });
+
     test("holding the key down (auto-repeat) toggles once, on release", async ({ openPage }) => {
         const yt = await openPage();
         await yt.send("rawKeyDown", BACKTICK, 0);
