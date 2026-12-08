@@ -71,7 +71,7 @@ const ALTGR_NOTE = "Chrome's keyup for AltGr has the key's own character, not th
 // ---------------------------------------------------------------------------------------
 // US English: macOS (Option changes the character, so it's listed key by key)
 // ---------------------------------------------------------------------------------------
-const MAC_CMD_NOTE = "the keyup arrives while Command is held (checked with real key presses)";
+const MAC_CMD_NOTE = "the keyup arrives while Command is held (checked with `npm run test:keyboard`)";
 const MAC_CMD_BACKQUOTE_NOTE = "macOS takes Command + ` (Move focus to next window, on by default), even with one window " +
     "open: the page gets the Command key but no ` event, so this does nothing. The event and result are what the " +
     "extension would do if the event arrived (not checked with that macOS shortcut turned off)";

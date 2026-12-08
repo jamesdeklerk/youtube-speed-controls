@@ -37,7 +37,8 @@ macOS that can make the Dock flicker briefly when a run starts.
   Cmd) / Alt (Option) / Shift / AltGr, dead keys, Caps Lock and IME keys. A test reads the
   README's layout list, so a layout or key added there fails until it has a fixture (or is
   listed as a key that doesn't toggle, with the reason). The Windows and Linux fixtures are real
-  key presses on each layout (`npm run test:keyboard`), Japanese with its IME switched on too.
+  key presses on each layout (`npm run test:keyboard`), Japanese with its IME switched on too;
+  the macOS ones cover US, UK, German, French and Spanish, captured on an ISO keyboard.
 - **Every modifier combination** (Ctrl, Alt, Meta, Shift: all 16) for every kind of key the code
   recognises, and look-alike keys that must do nothing (smart quotes, full-width ＠, ´, ...).
 - **Browser languages** (20 locales, including right-to-left).
@@ -91,8 +92,8 @@ system can take shortcuts, as with a physical keyboard:
   are chosen through macOS' input sources (ones that weren't enabled are enabled for the run
   and removed again; checked at the end). The key left of 1 on an ISO keyboard (§, or `@` on
   French) is pressed with its own key code; Chrome reports it as `IntlBackslash`, keyCode 192,
-  as a real ISO keyboard does. Results depend on this Mac's keyboard type (ISO, ANSI or JIS):
-  the entries so far were captured on an ISO Mac. Skipped: Command + `` ` `` (macOS takes it to
+  as a real ISO keyboard does. Results may depend on the Mac's keyboard type (ISO, ANSI or
+  JIS), which the run can't change: the entries so far were captured on an ISO Mac. Skipped: Command + `` ` `` (macOS takes it to
   switch windows, so no `` ` `` event reaches the page).
 - **Linux (X11, including WSL):** XTest by keycode (`keyboard/send-input-linux.py`, needs only
   Python 3 and the standard X libraries), with the layout set by `setxkbmap` and put back
