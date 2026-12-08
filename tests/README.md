@@ -89,9 +89,10 @@ system can take shortcuts, as with a physical keyboard:
   the system's `osascript -l JavaScript`, so nothing to install). The terminal must be allowed
   under System Settings > Privacy & Security > Accessibility, or it stops and says so. Layouts
   are chosen through macOS' input sources (ones that weren't enabled are enabled for the run
-  and removed again; checked at the end). The key left of 1 on an ISO keyboard (French `@`) is
-  pressed with its ISO key code, but from whatever keyboard this Mac has, so that entry stays
-  unverified until checked on ISO hardware. Skipped: Command + `` ` `` (macOS takes it to
+  and removed again; checked at the end). The key left of 1 on an ISO keyboard (§, or `@` on
+  French) is pressed with its own key code; Chrome reports it as `IntlBackslash`, keyCode 192,
+  as a real ISO keyboard does. Results depend on this Mac's keyboard type (ISO, ANSI or JIS):
+  the entries so far were captured on an ISO Mac. Skipped: Command + `` ` `` (macOS takes it to
   switch windows, so no `` ` `` event reaches the page).
 - **Linux (X11, including WSL):** XTest by keycode (`keyboard/send-input-linux.py`, needs only
   Python 3 and the standard X libraries), with the layout set by `setxkbmap` and put back

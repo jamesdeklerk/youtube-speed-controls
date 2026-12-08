@@ -90,6 +90,33 @@ add("mac", "US English", "Control + Shift + 2 (@)", { key: "@", code: "Digit2", 
 add("mac", "US English", "Option + Shift + 2 (€)", { key: "€", code: "Digit2", keyCode: 50, shiftKey: true, altKey: true }, "none", "medium", "Option changes the character, so no 5x");
 add("mac", "US English", "Control + Option + `", { key: "Dead", code: "Backquote", keyCode: 192, ctrlKey: true, altKey: true }, "indicator-only", "medium");
 
+// The § key, left of 1 on ISO keyboards (ANSI keyboards, as on most US Macs, don't have it).
+// Captured on an ISO Mac, with a real keyboard (tests/key-capture.html) and with
+// `npm run test:keyboard`. Chrome reports it as IntlBackslash, keyCode 192.
+const SECTION = { code: "IntlBackslash", keyCode: 192 };
+add("mac", "US English", "§ (ISO keyboard)", { key: "§", ...SECTION }, "toggle", CAPTURED, "matches through keyCode 192");
+add("mac", "US English", "Shift + § (±)", { key: "±", ...SECTION, shiftKey: true }, "toggle", CAPTURED, "matches through keyCode 192");
+add("mac", "US English", "Control + § (0)", { key: "0", code: "IntlBackslash", keyCode: 48, ctrlKey: true }, "none", CAPTURED,
+    "macOS' US layout turns Control + § into 0, so no 3x: Control + ` or Control + ' work");
+add("mac", "US English", "Command + §", { key: "§", ...SECTION, metaKey: true }, "4x", CAPTURED,
+    "unlike Command + `, macOS doesn't take it");
+add("mac", "US English", "Option + §", { key: "§", ...SECTION, altKey: true }, "5x", CAPTURED, "matches through keyCode 192");
+
+// ---------------------------------------------------------------------------------------
+// UK English: macOS ("British"), captured on an ISO Mac with `npm run test:keyboard`
+// ---------------------------------------------------------------------------------------
+add("mac", "UK English", "§", { key: "§", ...SECTION }, "toggle", CAPTURED, "matches through keyCode 192");
+add("mac", "UK English", "Shift + § (±)", { key: "±", ...SECTION, shiftKey: true }, "toggle", CAPTURED, "matches through keyCode 192");
+add("mac", "UK English", "Control + § (`)", { key: "`", ...SECTION, ctrlKey: true }, "3x", CAPTURED, "unlike the US layout, Control keeps the key a `");
+add("mac", "UK English", "Command + §", { key: "§", ...SECTION, metaKey: true }, "4x", CAPTURED);
+add("mac", "UK English", "Option + §", { key: "Unidentified", ...SECTION, altKey: true }, "5x", CAPTURED, "matches through keyCode 192");
+add("mac", "UK English", "`", { key: "`", code: "Backquote", keyCode: 192 }, "toggle", CAPTURED);
+add("mac", "UK English", "Control + `", { key: "`", code: "Backquote", keyCode: 192, ctrlKey: true }, "3x", CAPTURED);
+add("mac", "UK English", "Option + ` (dead key)", { key: "Dead", code: "Backquote", keyCode: 192, altKey: true }, "5x", CAPTURED, "matches through keyCode 192");
+add("mac", "UK English", "'", { key: "'", code: "Quote", keyCode: 222 }, "toggle", CAPTURED);
+add("mac", "UK English", "Command + '", { key: "'", code: "Quote", keyCode: 222, metaKey: true }, "4x", CAPTURED, MAC_CMD_NOTE);
+add("mac", "UK English", "Shift + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, shiftKey: true }, "toggle", CAPTURED);
+
 // ---------------------------------------------------------------------------------------
 // Other layouts on Windows
 // ---------------------------------------------------------------------------------------
@@ -182,9 +209,9 @@ add("mac", "German", "Option + L (@)", { key: "@", code: "KeyL", keyCode: 76, al
 add("mac", "Spanish", "Option + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, altKey: true }, "5x", CAPTURED,
     "Option counts as Alt, so @ gives 5x rather than a toggle. macOS' \"Spanish\" layout (com.apple.keylayout.Spanish-ISO); " +
     "\"Spanish – Legacy\" (com.apple.keylayout.Spanish) gives “ here instead");
-add("mac", "French", "@ (key left of 1)", { key: "@", code: "IntlBackslash", keyCode: 192 }, "toggle", "unverified",
-    "matches through keyCode 192. On an Apple ISO keyboard this key is kVK_ISO_Section, which Chrome reported as " +
-    "IntlBackslash on an ANSI Mac; not yet checked on ISO hardware, where Chrome may report Backquote instead");
+add("mac", "French", "@ (key left of 1)", { key: "@", code: "IntlBackslash", keyCode: 192 }, "toggle", CAPTURED,
+    "captured on an ISO Mac with `npm run test:keyboard`; Chrome reports this key as IntlBackslash (the same key as § " +
+    "on US and UK keyboards, checked with a real ISO keyboard)");
 
 // IME switched on (here Japanese, in the search box): while typing in the box the IME takes the
 // keys (Process / 229, and the extension ignores text fields anyway). Back on the page, Chrome

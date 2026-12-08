@@ -86,9 +86,10 @@ const SYSTEMS = {
         layouts: {
             "US English": "com.apple.keylayout.US", "German": "com.apple.keylayout.German",
             "French": "com.apple.keylayout.French", "Spanish": "com.apple.keylayout.Spanish-ISO",
+            "UK English": "com.apple.keylayout.British",
         },
         // Virtual key codes (kVK_*): [code, unused]. Option is Alt, Command is Meta. IntlBackslash is
-        // the key left of 1 on an ISO keyboard (kVK_ISO_Section), which Chrome reports as IntlBackslash.
+        // the key left of 1 on an ISO keyboard (§, kVK_ISO_Section): Chrome reports it as IntlBackslash.
         keys: {
             Backquote: [0x32, 0], Quote: [0x27, 0], Semicolon: [0x29, 0], Minus: [0x1B, 0],
             BracketLeft: [0x21, 0], BracketRight: [0x1E, 0], Backslash: [0x2A, 0], KeyQ: [0x0C, 0],
