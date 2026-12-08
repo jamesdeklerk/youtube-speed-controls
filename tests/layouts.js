@@ -12,10 +12,10 @@
 //   "high"         standard values (US layout)
 //   "medium"       worked out from the layout's key positions
 //   "unverified"   best guess
-//   "captured"     a real key press, recorded with tests/key-capture.html, or on Windows and
-//                  Linux with `npm run test:keyboard` (presses go through the system and its
+//   "captured"     a real key press, recorded with tests/key-capture.html, or on Windows, macOS
+//                  and Linux with `npm run test:keyboard` (presses go through the system and its
 //                  keyboard layout; Windows + number keys can't be pressed on Windows, as it
-//                  opens taskbar apps with them)
+//                  opens taskbar apps with them, nor Command + ` on macOS, which takes it)
 //
 // On Windows, keyCode is the layout's virtual key code, so 192 (VK_OEM_3) is whatever key
 // the layout puts there: ` on US, ' on UK, ö on German, ù on French, ñ on Spanish...
@@ -71,10 +71,12 @@ const ALTGR_NOTE = "Chrome's keyup for AltGr has the key's own character, not th
 // ---------------------------------------------------------------------------------------
 // US English: macOS (Option changes the character, so it's listed key by key)
 // ---------------------------------------------------------------------------------------
-const MAC_CMD_NOTE = "macOS may not deliver keyup while Command is held, and uses Cmd + ` to switch windows: check by hand";
+const MAC_CMD_NOTE = "the keyup arrives while Command is held (checked with real key presses)";
+const MAC_CMD_BACKQUOTE_NOTE = "macOS takes Command + ` (Move focus to next window, on by default), so no key event reaches " +
+    "the page; this is what the extension would do with the shortcut turned off";
 add("mac", "US English", "`", { key: "`", code: "Backquote", keyCode: 192 }, "toggle", "high");
 add("mac", "US English", "Control + `", { key: "`", code: "Backquote", keyCode: 192, ctrlKey: true }, "3x", "high");
-add("mac", "US English", "Command + `", { key: "`", code: "Backquote", keyCode: 192, metaKey: true }, "4x", "high", MAC_CMD_NOTE);
+add("mac", "US English", "Command + `", { key: "`", code: "Backquote", keyCode: 192, metaKey: true }, "4x", "high", MAC_CMD_BACKQUOTE_NOTE);
 add("mac", "US English", "Option + ` (dead key)", { key: "Dead", code: "Backquote", keyCode: 192, altKey: true }, "5x", "high", "matches through keyCode 192");
 add("mac", "US English", "Shift + ` (~)", { key: "~", code: "Backquote", keyCode: 192, shiftKey: true }, "toggle", "high");
 add("mac", "US English", "'", { key: "'", code: "Quote", keyCode: 222 }, "toggle", "high");
@@ -174,11 +176,13 @@ for (const [layout, label, event, expect, note] of require("./layouts-linux"))
 
 // ---------------------------------------------------------------------------------------
 // macOS: @ is typed with Option (which the extension reads as Alt), except on French
-add("mac", "German", "Option + L (@)", { key: "@", code: "KeyL", keyCode: 76, altKey: true }, "5x", "unverified",
+add("mac", "German", "Option + L (@)", { key: "@", code: "KeyL", keyCode: 76, altKey: true }, "5x", CAPTURED,
     "Option counts as Alt, so @ gives 5x rather than a toggle");
-add("mac", "Spanish", "Option + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, altKey: true }, "5x", "unverified",
-    "Option counts as Alt, so @ gives 5x rather than a toggle");
-add("mac", "French", "@ (key left of 1)", { key: "@", code: "Backquote", keyCode: 192 }, "toggle", "unverified");
+add("mac", "Spanish", "Option + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, altKey: true }, "5x", CAPTURED,
+    "Option counts as Alt, so @ gives 5x rather than a toggle. Layout \"Spanish - ISO\" (the older \"Spanish\" gives “ here)");
+add("mac", "French", "@ (key left of 1)", { key: "@", code: "IntlBackslash", keyCode: 192 }, "toggle", "unverified",
+    "matches through keyCode 192. On an Apple ISO keyboard this key is kVK_ISO_Section, which Chrome reported as " +
+    "IntlBackslash on an ANSI Mac; not yet checked on ISO hardware, where Chrome may report Backquote instead");
 
 // IME switched on (here Japanese, in the search box): while typing in the box the IME takes the
 // keys (Process / 229, and the extension ignores text fields anyway). Back on the page, Chrome

@@ -85,18 +85,20 @@ const SYSTEMS = {
         // macOS keyboard layout IDs
         layouts: {
             "US English": "com.apple.keylayout.US", "German": "com.apple.keylayout.German",
-            "French": "com.apple.keylayout.French", "Spanish": "com.apple.keylayout.Spanish",
+            "French": "com.apple.keylayout.French", "Spanish": "com.apple.keylayout.Spanish-ISO",
         },
-        // Virtual key codes (kVK_*): [code, unused]. Option is Alt, Command is Meta.
+        // Virtual key codes (kVK_*): [code, unused]. Option is Alt, Command is Meta. IntlBackslash is
+        // the key left of 1 on an ISO keyboard (kVK_ISO_Section), which Chrome reports as IntlBackslash.
         keys: {
             Backquote: [0x32, 0], Quote: [0x27, 0], Semicolon: [0x29, 0], Minus: [0x1B, 0],
             BracketLeft: [0x21, 0], BracketRight: [0x1E, 0], Backslash: [0x2A, 0], KeyQ: [0x0C, 0],
             KeyL: [0x25, 0], Escape: [0x35, 0], Digit1: [0x12, 0], Digit2: [0x13, 0], Digit3: [0x14, 0],
             Digit4: [0x15, 0], Digit5: [0x17, 0], Digit6: [0x16, 0], Digit7: [0x1A, 0], Digit8: [0x1C, 0],
             Digit9: [0x19, 0], Digit0: [0x1D, 0], ControlLeft: [0x3B, 0], AltLeft: [0x3A, 0],
-            AltRight: [0x3D, 0], MetaLeft: [0x37, 0], ShiftLeft: [0x38, 0],
+            AltRight: [0x3D, 0], MetaLeft: [0x37, 0], ShiftLeft: [0x38, 0], IntlBackslash: [0x0A, 0],
         },
-        skip: () => null,
+        skip: event => event.metaKey && event.code === "Backquote"
+            ? "macOS takes Command + ` (Move focus to next window), so it never reaches the page" : null,
         settings: () => execFileSync("defaults", ["read", "com.apple.HIToolbox", "AppleEnabledInputSources"], { encoding: "utf8" }),
         settingsName: "macOS' enabled keyboard layouts",
     },
