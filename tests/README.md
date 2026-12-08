@@ -87,11 +87,12 @@ system can take shortcuts, as with a physical keyboard:
   opens taskbar apps with them).
 - **macOS:** Quartz key events by virtual key code (`keyboard/send-input-macos.js`, run with
   the system's `osascript -l JavaScript`, so nothing to install). The terminal must be allowed
-  under System Settings > Privacy & Security > Accessibility, or it stops and says so. Layouts are chosen through macOS' input sources
-  (ones that weren't enabled are enabled for the run and removed again; checked at the end).
-  The key left of 1 on an ISO keyboard (French `@`) is pressed with its ISO key code, but from
-  whatever keyboard this Mac has, so that entry stays unverified until checked on ISO hardware.
-  Skipped: Command + `` ` `` (macOS takes it to switch windows, so no key reaches Chrome).
+  under System Settings > Privacy & Security > Accessibility, or it stops and says so. Layouts
+  are chosen through macOS' input sources (ones that weren't enabled are enabled for the run
+  and removed again; checked at the end). The key left of 1 on an ISO keyboard (French `@`) is
+  pressed with its ISO key code, but from whatever keyboard this Mac has, so that entry stays
+  unverified until checked on ISO hardware. Skipped: Command + `` ` `` (macOS takes it to
+  switch windows, so no `` ` `` event reaches the page).
 - **Linux (X11, including WSL):** XTest by keycode (`keyboard/send-input-linux.py`, needs only
   Python 3 and the standard X libraries), with the layout set by `setxkbmap` and put back
   afterwards. Under WSL the keys go only to Linux apps, not to Windows.
@@ -117,7 +118,7 @@ Some things depend on the OS or YouTube itself. Load the extension unpacked
   fullscreen, theatre mode, miniplayer, Shorts.
 - **Windows:** Win + `` ` `` (Windows may take it); an AltGr layout (German, French); an IME
   (Japanese, Chinese, Korean) switched on.
-- **macOS:** Command + `` ` `` (macOS takes it to switch windows unless that shortcut is turned
-  off); Option + `'` (types æ, so nothing happens); non-US layouts with
+- **macOS:** Command + `` ` `` (macOS takes it to switch windows, even with one window open, so
+  it does nothing); Option + `'` (types æ, so nothing happens); non-US layouts with
   `key-capture.html`.
 - **Linux:** Super + `` ` `` and Alt + `` ` `` (the desktop may take them); AltGr layouts.

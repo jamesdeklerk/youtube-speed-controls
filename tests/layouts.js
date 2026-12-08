@@ -72,8 +72,9 @@ const ALTGR_NOTE = "Chrome's keyup for AltGr has the key's own character, not th
 // US English: macOS (Option changes the character, so it's listed key by key)
 // ---------------------------------------------------------------------------------------
 const MAC_CMD_NOTE = "the keyup arrives while Command is held (checked with real key presses)";
-const MAC_CMD_BACKQUOTE_NOTE = "macOS takes Command + ` (Move focus to next window, on by default), so no key event reaches " +
-    "the page; this is what the extension would do with the shortcut turned off";
+const MAC_CMD_BACKQUOTE_NOTE = "macOS takes Command + ` (Move focus to next window, on by default), even with one window " +
+    "open: the page gets the Command key but no ` event, so this does nothing. The event and result are what the " +
+    "extension would do if the event arrived (not checked with that macOS shortcut turned off)";
 add("mac", "US English", "`", { key: "`", code: "Backquote", keyCode: 192 }, "toggle", "high");
 add("mac", "US English", "Control + `", { key: "`", code: "Backquote", keyCode: 192, ctrlKey: true }, "3x", "high");
 add("mac", "US English", "Command + `", { key: "`", code: "Backquote", keyCode: 192, metaKey: true }, "4x", "high", MAC_CMD_BACKQUOTE_NOTE);
@@ -179,7 +180,8 @@ for (const [layout, label, event, expect, note] of require("./layouts-linux"))
 add("mac", "German", "Option + L (@)", { key: "@", code: "KeyL", keyCode: 76, altKey: true }, "5x", CAPTURED,
     "Option counts as Alt, so @ gives 5x rather than a toggle");
 add("mac", "Spanish", "Option + 2 (@)", { key: "@", code: "Digit2", keyCode: 50, altKey: true }, "5x", CAPTURED,
-    "Option counts as Alt, so @ gives 5x rather than a toggle. Layout \"Spanish - ISO\" (the older \"Spanish\" gives “ here)");
+    "Option counts as Alt, so @ gives 5x rather than a toggle. macOS' \"Spanish\" layout (com.apple.keylayout.Spanish-ISO); " +
+    "\"Spanish – Legacy\" (com.apple.keylayout.Spanish) gives “ here instead");
 add("mac", "French", "@ (key left of 1)", { key: "@", code: "IntlBackslash", keyCode: 192 }, "toggle", "unverified",
     "matches through keyCode 192. On an Apple ISO keyboard this key is kVK_ISO_Section, which Chrome reported as " +
     "IntlBackslash on an ANSI Mac; not yet checked on ISO hardware, where Chrome may report Backquote instead");

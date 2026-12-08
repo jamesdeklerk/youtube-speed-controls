@@ -82,7 +82,7 @@ const SYSTEMS = {
         chromiumArgs: [],
         // The helper finds the browser by its profile folder, not by a window title
         targetIsProfile: true,
-        // macOS keyboard layout IDs
+        // macOS keyboard layout IDs. Spanish-ISO is the one macOS calls "Spanish" (Spanish is "Spanish – Legacy").
         layouts: {
             "US English": "com.apple.keylayout.US", "German": "com.apple.keylayout.German",
             "French": "com.apple.keylayout.French", "Spanish": "com.apple.keylayout.Spanish-ISO",
