@@ -99,7 +99,7 @@ const SYSTEMS = {
             AltRight: [0x3D, 0], MetaLeft: [0x37, 0], ShiftLeft: [0x38, 0], IntlBackslash: [0x0A, 0],
         },
         skip: event => event.metaKey && event.code === "Backquote"
-            ? "macOS takes Command + ` (Move focus to next window), so it never reaches the page" : null,
+            ? "macOS takes Command + ` and Command + Shift + ` (switching windows), so the ` never reaches the page" : null,
         settings: () => execFileSync("defaults", ["read", "com.apple.HIToolbox", "AppleEnabledInputSources"], { encoding: "utf8" }),
         settingsName: "macOS' enabled keyboard layouts",
     },

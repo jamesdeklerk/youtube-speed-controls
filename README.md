@@ -34,7 +34,7 @@ Click <code>&#96;</code> to toggle between normal (1x) and 2x speed. Increase th
 - **4x Speed:** Press <code>Command + '</code> (macOS uses <code>Command + &#96;</code> to switch windows)
 - **5x Speed:** Press <code>Option + &#96;</code>
 
-On keyboards with a <code>§</code> key (left of 1), <code>§</code> works too: <code>§</code> to toggle, <code>Command + §</code> for 4x, <code>Option + §</code> for 5x.
+On keyboards with a <code>§</code> key (left of 1), <code>§</code> works too: <code>§</code> to toggle, <code>Command + §</code> for 4x, <code>Option + §</code> for 5x (for 3x, use <code>Control + &#96;</code>).
 
 ---
 

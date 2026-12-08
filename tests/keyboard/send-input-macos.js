@@ -82,7 +82,7 @@ function press(profile, steps) {
             if (!isForeground(profile)) { result = down.length ? "taken" : "not-foreground"; break; }
             const [code, , up] = step.split(":");
             const keycode = parseInt(code, 16);
-            if (up === "1") { flags &= ~(MODIFIER_FLAGS[keycode] || 0); down.splice(down.indexOf(keycode), 1); }
+            if (up === "1") { flags &= ~(MODIFIER_FLAGS[keycode] || 0); if (down.includes(keycode)) down.splice(down.indexOf(keycode), 1); }
             else { flags |= MODIFIER_FLAGS[keycode] || 0; down.push(keycode); }
             send(keycode, up === "1", flags);
             sleep(0.015);
@@ -118,7 +118,8 @@ function load(name) {
 }
 
 function activate(name) {
-    if (load(name) !== name) return load(name);
+    const loaded = load(name);
+    if (loaded !== name) return loaded;
     $.TISSelectInputSource(findSource(name));
     sleep(0.4);
     return currentLayout();

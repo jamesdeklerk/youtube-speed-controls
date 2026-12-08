@@ -91,8 +91,9 @@ add("mac", "US English", "Option + Shift + 2 (€)", { key: "€", code: "Digit2
 add("mac", "US English", "Control + Option + `", { key: "Dead", code: "Backquote", keyCode: 192, ctrlKey: true, altKey: true }, "indicator-only", "medium");
 
 // The § key, left of 1 on ISO keyboards (ANSI keyboards, as on most US Macs, don't have it).
-// Captured on an ISO Mac, with a real keyboard (tests/key-capture.html) and with
-// `npm run test:keyboard`. Chrome reports it as IntlBackslash, keyCode 192.
+// Captured on an ISO Mac with `npm run test:keyboard`; §, Control + §, Command + § and
+// Option + § also with its real keyboard (tests/key-capture.html). Chrome reports the key as
+// IntlBackslash, keyCode 192.
 const SECTION = { code: "IntlBackslash", keyCode: 192 };
 add("mac", "US English", "§ (ISO keyboard)", { key: "§", ...SECTION }, "toggle", CAPTURED, "matches through keyCode 192");
 add("mac", "US English", "Shift + § (±)", { key: "±", ...SECTION, shiftKey: true }, "toggle", CAPTURED, "matches through keyCode 192");
@@ -107,7 +108,7 @@ add("mac", "US English", "Option + §", { key: "§", ...SECTION, altKey: true },
 // ---------------------------------------------------------------------------------------
 add("mac", "UK English", "§", { key: "§", ...SECTION }, "toggle", CAPTURED, "matches through keyCode 192");
 add("mac", "UK English", "Shift + § (±)", { key: "±", ...SECTION, shiftKey: true }, "toggle", CAPTURED, "matches through keyCode 192");
-add("mac", "UK English", "Control + § (`)", { key: "`", ...SECTION, ctrlKey: true }, "3x", CAPTURED, "unlike the US layout, Control keeps the key a `");
+add("mac", "UK English", "Control + § (`)", { key: "`", ...SECTION, ctrlKey: true }, "3x", CAPTURED, "on the UK layout Control + § gives ` (on the US layout, 0)");
 add("mac", "UK English", "Command + §", { key: "§", ...SECTION, metaKey: true }, "4x", CAPTURED);
 add("mac", "UK English", "Option + §", { key: "Unidentified", ...SECTION, altKey: true }, "5x", CAPTURED, "matches through keyCode 192");
 add("mac", "UK English", "`", { key: "`", code: "Backquote", keyCode: 192 }, "toggle", CAPTURED);
